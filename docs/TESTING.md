@@ -1,5 +1,14 @@
 # Проверка «Ритма»
 
+## Изменение плана авторизации — 28 ноября 2026
+
+Согласованный план — AUTH_PLAN.md; AUTH01–AUTH12 дополняют SYNC01–SYNC18,
+SYNC01–SYNC03 заменены собственной регистрацией/recovery вместо Telegram-auth.
+Это будущие критерии, сервер/GUI/Windows и сетевой вход этим шагом не проверены.
+Проверка документационного шага: git diff --check, уникальность ID задач и
+наличие локальных Markdown-ссылок в изменённых документах; код/схемы/зависимости
+не меняются, тесты приложения не запускаются. Правовая приёмка отдельно T41p.
+
 ## Incoming storage: согласованность и atomic apply
 
 Focused 71 passed (5,93 с), /tmp/ritm-inbound-store-final-focused.log. Expanded 1049 passed/9 GUI deselected (98,34 с), /tmp/ritm-inbound-store-expanded.log. WAL read race, protected dirty input, own ack vs pending, exact restart/replay, SQL rollback/cache/applied/presence, old completion no garden award, canonical link, reserved trash UUID, v22 migration и backup stripping. Offscreen backup+recurrence 3 passed (24,87 с), /tmp/ritm-inbound-store-gui.log. Ruff check/format 9 Python и diff passed. Windows/native/manual/full app suite не выполнялись.
