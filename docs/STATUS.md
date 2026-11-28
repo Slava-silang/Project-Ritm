@@ -1,3 +1,32 @@
+# Текущее состояние
+
+## Входящие удаления ordinary задач и веток
+
+29 ноября, T41c5e in_progress. ArchiveNode owner выделен в transaction-private
+_archive_node, общий для manual и incoming. Root deletion/prune архивируют
+локальные before/after snapshots, не удаляют файлы/focus/identity/history.
+Restore_event промежуточных writes не выдаёт phantom completion garden awards.
+Barrier берётся из applied snapshot и verified own effects; nodes из markers/
+trash не возвращаются без нового epoch. Linked calendar хранится физически,
+remote root restore ждёт определённого block состояния. Pending protection,
+atomic rollback и no echo сохранены. SYNC_INCOMING_TRASH.md.
+
+Проверки: focused 60 passed/2 deselected (7,15 с),
+/tmp/ritm-incoming-trash-final-proof.log; expanded 1071 passed/11 deselected (98,22 с),
+/tmp/ritm-incoming-trash-verified.log.
+GUI offscreen 3 passed (22,21 с), native X11 2 passed (15,05 с).
+Ruff check/format 6 Python и diff passed. Schema v23/garden v7/deps прежние;
+Windows/manual/full app suite не выполнялись. Только temporary fake profiles,
+без аккаунтов/сети/личных файлов. Старые v6/v7/v8 test fixtures исправлены без
+изменения production migration. Auth plan из commit f74e61e сохранён.
+
+Изменены sqlite/sync_inbound, новые test_sync_incoming_trash, inbound/attachment/
+cleanup tests и docs. Следующее T41c5e: incoming regular/history lifecycle,
+calendar archive/orphan captions, completion dedupe/rewards, capture-base proof
+после входящего epoch и initial conflict choices. Третий блок НЕ завершён;
+runtime/сервер не начинать. Пользовательские assets/theme_* не тронуты.
+Checkpoint: HEAD, «feat: preserve local trash for incoming task deletions».
+
 # Изменение плана: внутренняя регистрация Ритма
 
 28 ноября 2026: по запросу пользователя Telegram-auth заменён собственной

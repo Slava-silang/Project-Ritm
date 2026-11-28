@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field, replace
 
 from ritm.domain.calendar import instant_us
+from ritm.domain.completion import remove_node
 from ritm.integrations.sync_codec import (
     BlockRecord,
     CalendarRecord,
@@ -17,6 +18,7 @@ from ritm.integrations.sync_regular_changes import mapped_task_record, task_node
 from ritm.storage.codec import decode_task
 from ritm.storage.sync_intents import _stored_uuid
 from ritm.storage.sync_snapshot import _contents, _pack, _unpack
+from ritm.storage.sync_snapshot import _key as _entry_key
 
 INBOUND_OBJECTS = ("sync_applied_snapshot",)
 INBOUND_SCHEMA = (
@@ -229,6 +231,79 @@ class SyncInboundMixin:
             self._db.execute("BEGIN")
             return self._inbound_context(incoming, protected_inputs)[0]
 
+    def _incoming_known_sources(self, applied, identities):
+        """Deletion counters from applied state or verified OWN effects, never raw cache."""
+        from ritm.integrations.sync_operations import target_identity
+
+        epochs, blocks = {}, set()
+        for entry in applied.entries if applied else ():
+            record = entry.entity
+            key = (
+                (record.entity_kind, record.entity_id)
+                if type(record) is RemovalRecord
+                else target_identity(record)
+            )
+            epochs[key] = entry.delete_epoch
+            if type(record) is BlockRecord:
+                blocks.add(record.block.id)
+        for row in self._db.execute("SELECT id FROM sync_intents ORDER BY seq").fetchall():
+            frozen = self._frozen_sync_request(_stored_uuid(row[0]))
+            if frozen is None or frozen.receipt is None or frozen.receipt.status != "applied":
+                continue
+            op = frozen.operation
+            identifier = (
+                identities.get(op.target_id, op.target_id)
+                if op.target_kind == "task"
+                else op.target_id
+            )
+            key = op.target_kind, identifier
+            epochs[key] = max(epochs.get(key, 0), frozen.receipt.delete_epoch)
+            if op.target_kind == "block":
+                if type(op.payload) is BlockRecord:
+                    blocks.add(op.target_id)
+                elif op.action == "delete":
+                    blocks.discard(op.target_id)
+        return epochs, blocks
+
+    def _incoming_retired_nodes(self, applied, identities):
+        retired = {}
+        for entry in applied.entries if applied else ():
+            record = entry.entity
+            if type(record) is RemovalRecord and record.entity_kind == "node":
+                retired.setdefault(record.root_id, {})[record.entity_id] = record.delete_epoch
+        for row in self._db.execute("SELECT node_id,kind,before_json FROM trash"):
+            task = decode_task(row["before_json"])
+            node = _stored_uuid(row["node_id"])
+            root = identities.get(task.id, task.id)
+            identifiers = {node}
+            if row["kind"] == 0:
+                identifiers = task_node_ids(task)
+            elif row["kind"] == 1:
+                child = next(child for child in task.subtasks if child.id == node)
+                identifiers.update(item.id for item in child.items)
+            for identifier in identifiers:
+                canonical = identities.get(identifier, identifier)
+                retired.setdefault(root, {}).setdefault(canonical, 0)
+        return retired
+
+    def _archive_incoming_pruned_nodes(self, previous, task, now):
+        """Archive topmost removed branches; keep snapshots usable by ordinary restore."""
+        kept = task_node_ids(task)
+        selected = []
+        for child in previous.subtasks:
+            if child.id not in kept:
+                selected.append(child.id)
+            else:
+                selected.extend(item.id for item in child.items if item.id not in kept)
+        for identifier in selected:
+            self._archive_node(
+                previous.id,
+                identifier,
+                lambda current, node=identifier: remove_node(current, node),
+                now,
+                restore_event=True,
+            )
+
     def apply_sync_incoming(self, incoming, *, bootstrap=False, protected_inputs=frozenset()):
         """Recompute under lock; bootstrap flag is caller intent, not a UI approval token.
 
@@ -262,6 +337,16 @@ class SyncInboundMixin:
             if cache is not None and incoming.set_revision < cache.set_revision:
                 return InboundApplyResult(status="needs_snapshot", plan=plan)
             reasons = set()
+            now = self._clock()
+            instant_us(now)  # Validate the archive timestamp before any write.
+            epochs, known_blocks = self._incoming_known_sources(applied, identities)
+            retired_nodes = self._incoming_retired_nodes(applied, identities)
+            remote_entries = {_entry_key(entry): entry for entry in incoming.entries}
+            deleting_roots = {
+                d.key[1]
+                for d in plan.decisions
+                if d.action == "archive" and d.key[0] == "task" and type(d.local) is TaskRecord
+            }
             available_roots = {
                 identities.get(_stored_uuid(row[0]), _stored_uuid(row[0]))
                 for row in self._db.execute("SELECT id FROM nodes WHERE kind=0")
@@ -271,8 +356,26 @@ class SyncInboundMixin:
             )
             for d in plan.decisions:
                 record = d.incoming.entity if d.incoming else None
-                if d.action in ("archive", "transition", "retire_rule"):
+                if d.action in ("transition", "retire_rule"):
                     reasons.add("inbound_destructive_or_role_pending")
+                if d.action == "archive":
+                    if d.key[0] == "task" and type(d.local) is TaskRecord:
+                        if d.incoming.delete_epoch <= epochs.get(d.key, 0):
+                            reasons.add("inbound_delete_requires_epoch")
+                        local_root = inverse.get(d.key[1], d.key[1])
+                        for block in self.list_work_blocks(task_id=local_root):
+                            if block.id in known_blocks:
+                                effect = remote_entries.get(("block", block.id))
+                                if effect is None or type(effect.entity) is not RemovalRecord:
+                                    reasons.add("inbound_linked_calendar_effect_pending")
+                    elif (
+                        d.key[0] == "block"
+                        and type(d.local) is BlockRecord
+                        and d.local.block.task_id in deleting_roots
+                    ):
+                        pass  # Hidden with its archived root; physical work_blocks are retained.
+                    else:
+                        reasons.add("inbound_calendar_or_category_archive_pending")
                 if type(record) in (RegularRecord, OccurrenceRecord) or type(d.local) in (
                     RegularRecord,
                     OccurrenceRecord,
@@ -285,10 +388,34 @@ class SyncInboundMixin:
                     and record.block.task_id not in available_roots
                 ):
                     reasons.add("inbound_archived_calendar_pending")
+                if type(record) is BlockRecord and record.block.task_id in deleting_roots:
+                    reasons.add("inbound_linked_calendar_effect_pending")
                 if d.action in ("insert", "update") and type(record) is TaskRecord:
                     old = d.local.task if type(d.local) is TaskRecord else None
                     if old is not None and not task_node_ids(old) <= task_node_ids(record.task):
-                        reasons.add("inbound_prune_pending")
+                        if d.incoming.delete_epoch <= epochs.get(d.key, 0):
+                            reasons.add("inbound_prune_requires_epoch")
+                    if old is not None:
+                        added = task_node_ids(record.task) - task_node_ids(old)
+                        barriers = retired_nodes.get(record.task.id, {})
+                        if any(
+                            identifier in barriers
+                            and d.incoming.delete_epoch
+                            <= max(epochs.get(d.key, 0), barriers[identifier])
+                            for identifier in added
+                        ):
+                            reasons.add("inbound_restore_requires_epoch")
+                    if old is None:
+                        local_root = inverse.get(record.task.id, record.task.id)
+                        for row in self._db.execute(
+                            "SELECT id FROM work_blocks WHERE task_id=?", (str(local_root),)
+                        ):
+                            effect = remote_entries.get(("block", _stored_uuid(row[0])))
+                            if effect is None or (
+                                type(effect.entity) is RemovalRecord
+                                and effect.entity.reason == "user_deleted"
+                            ):
+                                reasons.add("inbound_linked_calendar_restore_pending")
                     before_flags = {n.id: n.completed for n in _nodes(old)} if old else {}
                     if applied is not None and any(
                         n.completed and not before_flags.get(n.id, False)
@@ -312,6 +439,8 @@ class SyncInboundMixin:
                             mapping = {i: inverse.get(i, i) for i in task_node_ids(record.task)}
                             actual = mapped_task_record(record, mapping)
                             previous = self.get_task(actual.task.id)
+                            if previous is not None:
+                                self._archive_incoming_pruned_nodes(previous, actual.task, now)
                             self._write_task(
                                 actual.task, restore_root=previous is None, restore_event=True
                             )
@@ -329,6 +458,13 @@ class SyncInboundMixin:
                                 task_id=inverse.get(record.block.task_id, record.block.task_id),
                             )
                             self._write_work_block(block, before=self.get_work_block(block.id))
+                        changed += 1
+                for d in plan.decisions:
+                    if d.action == "archive" and d.key[0] == "task":
+                        local_root = inverse.get(d.key[1], d.key[1])
+                        self._archive_node(
+                            local_root, local_root, lambda _: None, now, restore_event=True
+                        )
                         changed += 1
                 for d in plan.decisions:
                     record = d.incoming.entity if d.incoming else None

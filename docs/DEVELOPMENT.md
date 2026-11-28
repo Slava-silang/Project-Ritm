@@ -1,5 +1,9 @@
 # Окружение, запуск и выпуск
 
+## Incoming deletion checkpoint
+
+test_sync_incoming_trash.py входит в test_sync_*.py; в расширенный набор добавлены test_attachments.py/test_trash_cleanup.py. Их historical fixtures должны использовать migration_support.drop_later_task_tables: одного PRAGMA user_version недостаточно. SYNC_INCOMING_TRASH.md фиксирует ordinary deletion/prune и оставшиеся calendar/role/reward gates. Auth plan f74e61e и порядок T41c5e→runtime→server сохранены.
+
 ## Tasks schema v23 / incoming storage
 
 Миграция v22 создаёт пустой APPLIED baseline, не копирует outgoing cache и не применяет данные. Старым клиентом профиль v23 не открывать. Backup accepts v22 и очищает metadata только в staged copy. tests/test_sync_inbound_store.py входит в test_sync_*.py; SYNC_INBOUND_STORE.md описывает gates и следующий lifecycle/ledger шаг. Real server/UI/transport не подключать.

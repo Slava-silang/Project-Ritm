@@ -30,7 +30,8 @@ live без нового epoch. Этот proof не строится из одн
 
 ## Атомарно поддерживаемый объём
 
-- Чистый bootstrap и ordinary insert/update без удаления узлов/нового выполнения,
+- Чистый bootstrap и ordinary insert/update без нового выполнения; root delete/prune с корзиной
+  добавлены в SYNC_INCOMING_TRASH.md,
   category create/update, standalone и linked block create/update с доступным
   локальным корнем. Canonical wire UUID не перемещает локальные файлы/владельцев.
 - Старые completed DTO при bootstrap сохраняют точную completed_at. Все writes
@@ -54,14 +55,14 @@ runtime сначала обязан создать копию/предпросм
 ## Граница этапа
 
 Batch целиком остаётся blocked при conflict/pending или пока не поддерживаемом
-archive/prune/regular/history transition. Incremental появление completed flags
+regular/history transition и independent calendar/category archive. Incremental появление completed flags
 на любом уровне ждёт completion ledger; cursor не продвигается и награда не
 теряется. Cloud block с archived caption без локального корня ждёт отдельного
 представления orphan calendar, а не падает по FK или исчезает. Поддержка отдельных
 неконфликтующих групп при конфликте другой группы ещё не включена.
 
 Это ограниченный реальный путь записи, НЕ завершённый третий блок. Дальше:
-atomic incoming deletion/prune/role lifecycle с local trash/files preservation,
+оставшийся incoming role/calendar lifecycle с local trash/files preservation,
 архивные подписи календаря без local root, completion dedupe ledger и новые
 remote garden awards, initial conflict choices и сквозная приёмка. Сервер,
 настоящий transport и подключение UI не запускать.

@@ -153,7 +153,7 @@ def test_retention_preserves_local_history_and_prevents_outgoing_resurrection(tm
 
 
 @pytest.mark.parametrize("mode", ["prune", "delete", "completion"])
-def test_unfinished_destructive_and_reward_paths_are_not_partially_applied(tmp_path, mode):
+def test_missing_deletion_epoch_or_reward_ledger_prevents_partial_apply(tmp_path, mode):
     with bound(tmp_path / "tasks.sqlite3", snapshot=True) as store:
         record = TaskRecord(task=Task(title="Tree", subtasks=(Subtask(title="Keep"),)))
         first = incoming(store, record)
@@ -163,7 +163,7 @@ def test_unfinished_destructive_and_reward_paths_are_not_partially_applied(tmp_p
                 entity_kind="task",
                 entity_id=record.task.id,
                 revision=3,
-                delete_epoch=1,
+                delete_epoch=0,
                 reason="user_deleted",
             )
         elif mode == "prune":

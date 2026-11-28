@@ -750,66 +750,72 @@ class TaskStore(
             raise ValueError("Время удаления должно содержать часовой пояс")
         with self._db:
             self._db.execute("BEGIN IMMEDIATE")
-            before = self.get_task(task_id)
-            if before is None:
-                raise KeyError(task_id)
-            candidates = [
-                (before, 0),
-                *((x, 1) for x in before.subtasks),
-                *((x, 2) for child in before.subtasks for x in child.items),
-            ]
-            node, kind = next(
-                ((x, level) for x, level in candidates if x.id == node_id), (None, None)
-            )
-            if node is None:
-                raise KeyError(node_id)
-            after = transform(before)
-            if (after is None) != (node_id == task_id):
-                raise ValueError("Изменение должно удалять только выбранный уровень")
-            if after is not None and (type(after) is not Task or after.id != before.id):
-                raise ValueError("Изменение не должно менять ID задачи")
-            identifier = str(uuid4())
+            return self._archive_node(task_id, node_id, transform, deleted_at)
+
+    def _archive_node(self, task_id, node_id, transform, deleted_at, *, restore_event=False):
+        """Owning archive path shared by local commands and an incoming transaction."""
+        if not self._db.in_transaction or deleted_at.utcoffset() is None:
+            raise ValueError("Архивирование требует транзакцию и время с часовым поясом")
+        before = self.get_task(task_id)
+        if before is None:
+            raise KeyError(task_id)
+        candidates = [
+            (before, 0),
+            *((x, 1) for x in before.subtasks),
+            *((x, 2) for child in before.subtasks for x in child.items),
+        ]
+        node, kind = next(((x, level) for x, level in candidates if x.id == node_id), (None, None))
+        if node is None:
+            raise KeyError(node_id)
+        after = transform(before)
+        if (after is None) != (node_id == task_id):
+            raise ValueError("Изменение должно удалять только выбранный уровень")
+        if after is not None and (type(after) is not Task or after.id != before.id):
+            raise ValueError("Изменение не должно менять ID задачи")
+        identifier = str(uuid4())
+        self._db.execute(
+            "INSERT INTO trash VALUES (?,?,?,?,?,?,?,?)",
+            (
+                identifier,
+                str(task_id),
+                str(node_id),
+                node.title,
+                kind,
+                deleted_at.astimezone(UTC).isoformat(),
+                encode_task(before),
+                encode_task(after) if after is not None else None,
+            ),
+        )
+        if after is None:
+            self._capture_task_delete(before)
+            self._capture_task_blocks(before)
+            # Restoring a deleted current template must not revive its series membership.
             self._db.execute(
-                "INSERT INTO trash VALUES (?,?,?,?,?,?,?,?)",
-                (
-                    identifier,
-                    str(task_id),
-                    str(node_id),
-                    node.title,
-                    kind,
-                    deleted_at.astimezone(UTC).isoformat(),
-                    encode_task(before),
-                    encode_task(after) if after is not None else None,
-                ),
+                "DELETE FROM recurrence_occurrences WHERE task_id=? AND EXISTS "
+                "(SELECT 1 FROM recurrence_rules WHERE task_id=?)",
+                (str(task_id), str(task_id)),
             )
-            if after is None:
-                self._capture_task_delete(before)
-                self._capture_task_blocks(before)
-                # Restoring a deleted current template must not revive its series membership.
-                self._db.execute(
-                    "DELETE FROM recurrence_occurrences WHERE task_id=? AND EXISTS "
-                    "(SELECT 1 FROM recurrence_rules WHERE task_id=?)",
-                    (str(task_id), str(task_id)),
-                )
-                self._db.execute("DELETE FROM recurrence_rules WHERE task_id=?", (str(task_id),))
-                self._db.execute(
-                    "UPDATE recurrence_occurrences SET state='active' WHERE task_id=?",
-                    (str(task_id),),
-                )
-                self._db.execute("DELETE FROM nodes WHERE id=?", (str(task_id),))
-                self._garden_event(
-                    "task",
-                    {
-                        "id": str(task_id),
-                        "before": encode_task(before),
-                        "after": None,
-                        "restore": False,
-                    },
-                    deleted_at,
-                )
-            else:
-                self._write_task(after)
-            return identifier
+            self._db.execute("DELETE FROM recurrence_rules WHERE task_id=?", (str(task_id),))
+            self._db.execute(
+                "UPDATE recurrence_occurrences SET state='active' WHERE task_id=?",
+                (str(task_id),),
+            )
+            self._db.execute("DELETE FROM nodes WHERE id=?", (str(task_id),))
+            self._garden_event(
+                "task",
+                {
+                    "id": str(task_id),
+                    "before": encode_task(before),
+                    "after": None,
+                    "restore": restore_event,
+                },
+                deleted_at,
+            )
+        elif restore_event:
+            self._write_task(after, restore_event=True)
+        else:
+            self._write_task(after)
+        return identifier
 
     def list_trash(self) -> tuple[dict, ...]:
         return tuple(

@@ -1,5 +1,9 @@
 # Архитектурная основа
 
+## Incoming ordinary trash lifecycle
+
+sqlite._archive_node теперь общий owning path для manual/incoming transactions. Incoming сохраняет topmost pruned branches перед final tree и root deletion в прежней локальной trash, не чистит files/identity/calendar rows. Restore-event intermediate writes не дают garden awards. Delete/restore nodes требуют новый epoch относительно applied+own effects. Linked calendar source gates и оставшиеся role/reward paths — SYNC_INCOMING_TRASH.md. Schema v23/garden v7 прежние.
+
 ## Incoming storage / schema v23
 
 SyncInboundMixin хранит отдельный sync_applied_snapshot, читает canonical DTO + pending + reserved local owners в одной transaction и пересчитывает plan под write lock. Verified own receipt/body proof снимает ложный local divergence, не защищённую очередь. Non-destructive ordinary/category/calendar и retention атомарны с source garden mirror без наград; остальные role/archive/completion/orphan paths явно gated. SYNC_INBOUND_STORE.md. Garden v7/deps прежние.
