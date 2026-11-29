@@ -72,6 +72,12 @@ def apply_event(
             if str(task.id) != identifier:
                 raise ValueError("Изменился ID задачи источника.")
             state["tasks"][identifier] = payload["after"]
+    elif kind == "remote_completion":
+        if set(payload) != {"before", "after"}:
+            raise ValueError("Неверное входящее выполнение")
+        before, after = decode_task(payload["before"]), decode_task(payload["after"])
+        if before.id != after.id:
+            raise ValueError("Изменился владелец выполнения")
     elif kind == "focus":
         identifier, session = _focus(payload)
         if session is None:
@@ -92,13 +98,13 @@ def apply_event(
     )
     allocate_time(state["payments"], state["focus"], reward, ZoneInfo(zone))
     bonus = Fraction()
-    if kind == "task" and completion_awards:
+    if kind in ("task", "remote_completion") and completion_awards:
         bonus = claim_completion(
             state["payments"],
             decode_task(payload["before"]) if payload["before"] else None,
             decode_task(payload["after"]) if payload["after"] else None,
             enabled=reward.ledger.enabled,
-            restored=payload["restore"],
+            restored=payload.get("restore", False),
         )
     state.update(identity=identity, seq=event["seq"], event_id=event["id"])
     achievements = None
@@ -109,9 +115,15 @@ def apply_event(
             paid_us=reward.paid_us,
             now_us=event["happened_us"],
             zone=ZoneInfo(zone),
-            before=decode_task(payload["before"]) if kind == "task" and payload["before"] else None,
-            after=decode_task(payload["after"]) if kind == "task" and payload["after"] else None,
-            restored=payload["restore"] if kind == "task" else False,
+            before=decode_task(payload["before"])
+            if kind in ("task", "remote_completion") and payload["before"]
+            else None,
+            after=decode_task(payload["after"])
+            if kind in ("task", "remote_completion") and payload["after"]
+            else None,
+            restored=payload.get("restore", False)
+            if kind in ("task", "remote_completion")
+            else False,
         )
     return state, EventReward(reward.ledger, reward.paid_us, bonus, achievements)
 

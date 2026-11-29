@@ -71,7 +71,11 @@ class SyncSourceMixin:
                     _id(row[0])
                     for row in self._db.execute(
                         "SELECT i.id FROM task_identities i "
-                        "LEFT JOIN nodes n ON n.id=i.id AND n.kind=0 WHERE n.id IS NULL"
+                        "LEFT JOIN nodes n ON n.id=i.id AND n.kind=0 WHERE n.id IS NULL "
+                        "AND NOT EXISTS (SELECT 1 FROM calendar_orphans o "
+                        "JOIN work_blocks b ON b.id=o.block_id "
+                        "LEFT JOIN work_block_archive a ON a.block_id=b.id "
+                        "WHERE b.task_id=i.id AND a.block_id IS NULL)"
                     )
                 )
                 dates = self.list_completion_dates()
@@ -122,8 +126,9 @@ class SyncSourceMixin:
                         )
                     # Reopened roots and former slots with a user-assigned deadline stay ordinary.
                 categories = tuple(CategoryRecord(category=c) for c in self.list_categories())
+                orphan_titles = self.list_orphan_calendar_titles()
                 blocks = tuple(
-                    BlockRecord(block=b)
+                    BlockRecord(block=b, archived_task_title=orphan_titles.get(b.id))
                     for b in self.list_work_blocks()
                     if b.task_id not in skipped
                 )

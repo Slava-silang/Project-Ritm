@@ -1,5 +1,8 @@
 # Согласованный входящий storage — T41c5e
 
+Актуальная завершённая приёмка блока v25 — SYNC_BLOCK3_ACCEPTANCE.md.
+Границы unsupported paths ниже относятся к первому checkpoint v23.
+
 Schema tasks v23 добавляет sync_applied_snapshot: отдельный bounded полный
 APPLIED baseline под текущей binding, в отличие от полученного outgoing cache.
 Миграция v22 и прежних поддерживаемых схем создаёт пустую таблицу, не объявляет

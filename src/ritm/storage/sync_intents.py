@@ -224,6 +224,7 @@ class SyncIntentMixin:
             "VALUES (?,1,?,?,?,?,?)",
             values,
         )
+        self._capture_incoming_base(intent)
         return cursor.lastrowid
 
     def enqueue_sync_intent(self, intent: SyncIntent) -> int:
@@ -296,6 +297,9 @@ def sanitize_sync_backup(path: Path):
         db.execute("PRAGMA journal_mode=DELETE")
         db.execute("PRAGMA secure_delete=ON")
         db.execute("UPDATE work_block_archive SET delete_epoch=NULL,revision=NULL")
+        db.execute("DELETE FROM sync_inbound_clock")
+        db.execute("DELETE FROM sync_inbound_versions")
+        db.execute("DELETE FROM sync_capture_bases")
         db.execute("DELETE FROM sync_applied_snapshot")
         db.execute("DELETE FROM sync_block_changes")
         db.execute("DELETE FROM sync_remote_snapshot")

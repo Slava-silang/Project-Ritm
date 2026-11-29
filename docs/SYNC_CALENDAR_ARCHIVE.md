@@ -1,5 +1,8 @@
 # Локальное хранение календарного архива — T41c5e
 
+Дополнение: resolver/роль/награды/merge завершены в SYNC_BLOCK3_ACCEPTANCE.md;
+описанная ниже граница — история storage checkpoint v24.
+
 Tasks schema v24 добавляет work_block_archive с FK ON DELETE CASCADE на
 work_blocks. Миграция не меняет прежние записи. Архивированные интервалы
 физически сохраняются, но исключаются из get/list_work_blocks и планового

@@ -180,11 +180,8 @@ def test_remote_restore_does_not_unhide_still_deleted_calendar(tmp_path):
         assert store.apply_sync_incoming(deleted).status == "applied"
         partial = incoming(store, TaskRecord(task=task), block_mark, revision=4, epoch=2)
         result = store.apply_sync_incoming(partial)
-        assert (
-            result.status == "blocked"
-            and "inbound_linked_calendar_restore_pending" in result.reasons
-        )
-        assert store.get_task(task.id) is None and not store.list_work_blocks()
+        assert result.status == "applied"
+        assert store.get_task(task.id) == task and not store.list_work_blocks()
         complete = incoming(store, TaskRecord(task=task), block, revision=5, epoch=2)
         assert store.apply_sync_incoming(complete).status == "applied"
         assert store.get_task(task.id) == task and store.list_work_blocks() == (block.block,)

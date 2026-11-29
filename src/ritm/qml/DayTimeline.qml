@@ -166,7 +166,7 @@ Rectangle {
                     width: timeline.appearance.dp(27)
                     height: timeline.appearance.dp(28)
                     text: "⋯"
-                    enabled: !timeline.backend.busy
+                    enabled: !timeline.backend.busy && !blockItem.modelData.archived
                     Accessible.name: qsTr("Изменить рабочий блок")
                     onClicked: timeline.editBlock(blockItem.modelData)
                 }

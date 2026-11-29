@@ -310,7 +310,12 @@ class SyncOutboxMixin:
                 # Empty policy markers may be explicitly removed/restored without
                 # discarding a live foreign generation. All other epoch changes need provenance.
                 if (
-                    not (same_epoch or own_transition or harmless_marker)
+                    not (
+                        same_epoch
+                        or own_transition
+                        or harmless_marker
+                        or self._captured_base_matches(intent, base)
+                    )
                     or base.revision < derived.revision
                     or known is None
                     or (known.revision, known.delete_epoch) != (base.revision, base.delete_epoch)
@@ -329,6 +334,12 @@ class SyncOutboxMixin:
                 delete_epoch=0,
             )
         _validate_base(base, binding, intent)
+        if derived is None:
+            captured = self._db.execute(
+                "SELECT 1 FROM sync_capture_bases WHERE intent_id=?", (str(intent.id),)
+            ).fetchone()
+            if captured and not self._captured_base_matches(intent, base):
+                raise SyncBaseConflict("Поколение изменилось после локальной правки")
         operation = Operation(
             op_id=intent.id,
             device_id=binding.device_id,

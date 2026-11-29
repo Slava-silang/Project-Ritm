@@ -275,6 +275,12 @@ def plan_inbound(
             else:
                 action, reason = "archive", "remote_user_deleted"
         elif (
+            type(entity) is OccurrenceRecord
+            and type(local_entity) is OccurrenceRecord
+            and entity.current.task.id != local_entity.current.task.id
+        ):
+            action, reason = "conflict", "history_parent_changed"
+        elif (
             type(entity) is BlockRecord
             and type(local_entity) is BlockRecord
             and entity.block.task_id != local_entity.block.task_id

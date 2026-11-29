@@ -1,5 +1,9 @@
 # Архитектурная основа
 
+## Третий блок — atomic inbound lifecycle
+
+Tasks v25: SyncLifecycleMixin (completion/version/capture evidence и orphan captions), SyncMergeMixin (review token/choices), application InitialMergeService (backup/review/apply). Схемы, правила сохранения и границы runtime — SYNC_BLOCK3_ACCEPTANCE.md. Предыдущие записи об unsupported role/completion/calendar gates ниже — история, заменены этим блоком. Garden v7 и зависимости прежние.
+
 ## Локальный календарный архив
 
 TaskStore включает CalendarArchiveMixin, tasks schema v24. work_block_archive — пользовательское состояние видимости с причиной root/block; staged backup удаляет только remote stamps. Incoming guarded restore использует физическую строку, избегая duplicate ID. Контракт и граница интеграции: SYNC_CALENDAR_ARCHIVE.md.

@@ -1,5 +1,9 @@
 # Окружение, запуск и выпуск
 
+## T41c5e — третий блок реализован
+
+Tasks v25/garden v7, зависимости прежние. Перед продолжением читать SYNC_BLOCK3_ACCEPTANCE.md. Backup до v24 поддержан; профиль v25 нельзя открывать старым клиентом или вручную понижать user_version. InitialMergeService требует tasks.sqlite3 именно открытого профиля, создаёт копию и review token; runtime обязан запросить выбор. Далее четвёртый блок T41c5f: worker/UI и подменный transport, не сервер.
+
 ## Calendar archive storage checkpoint
 
 Tasks schema v24/garden v7, зависимости прежние. Новая migration не переписывает work_blocks; v23 backups поддержаны. SYNC_CALENDAR_ARCHIVE.md: подготовка local archive и root lifecycle, отдельный incoming delete resolver ещё не подключён. Перед продолжением проверить test_calendar_archive и sync tests; runtime/сервер не включать.

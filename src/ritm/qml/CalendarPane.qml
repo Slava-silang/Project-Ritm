@@ -43,6 +43,8 @@ ColumnLayout {
         dragging = false;
     }
     function beginEdit(entry) {
+        if (entry.kind === "archived_block")
+            return;
         blockEditor.entry = entry;
         blockKind.currentIndex = entry.isEvent ? 1 : 0;
         eventTitle.text = entry.eventTitle || "";
@@ -113,7 +115,7 @@ ColumnLayout {
         contentItem: ColumnLayout {
             spacing: pane.appearance.dp(3)
             RowLayout {
-                visible: eventButton.entry.kind !== "deadline"
+                visible: eventButton.entry.kind !== "deadline" && eventButton.entry.kind !== "archived_block"
                 Layout.fillWidth: true
                 Rectangle {
                     Layout.preferredWidth: pane.appearance.dp(28)
@@ -177,7 +179,7 @@ ColumnLayout {
             }
             Label {
                 Layout.fillWidth: true
-                visible: eventButton.entry.kind !== "deadline"
+                visible: eventButton.entry.kind !== "deadline" && eventButton.entry.kind !== "archived_block"
                 text: eventButton.entry.segmentDuration === eventButton.entry.duration ? eventButton.entry.duration : eventButton.entry.segmentDuration + qsTr(" в этом дне · ") + eventButton.entry.duration + qsTr(" всего")
                 wrapMode: Text.Wrap
                 color: pane.appearance.colors.muted
@@ -198,6 +200,8 @@ ColumnLayout {
             border.color: eventButton.visualFocus ? pane.appearance.colors.accent : "transparent"
         }
         onClicked: {
+            if (entry.kind === "archived_block")
+                return;
             if (entry.kind === "event")
                 pane.beginEdit(entry);
             else

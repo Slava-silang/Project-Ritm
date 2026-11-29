@@ -14,6 +14,11 @@ def drop_later_task_tables(db, version):
         )
         db.execute("DROP TABLE regular_v19_fixture")
     for table, introduced in (
+        ("sync_inbound_clock", 25),
+        ("sync_inbound_versions", 25),
+        ("sync_capture_bases", 25),
+        ("calendar_orphans", 25),
+        ("completion_claims", 25),
         ("work_block_archive", 24),
         ("sync_applied_snapshot", 23),
         ("sync_block_changes", 22),

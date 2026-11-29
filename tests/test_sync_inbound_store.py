@@ -152,8 +152,8 @@ def test_retention_preserves_local_history_and_prevents_outgoing_resurrection(tm
         assert not store.list_sync_intents()
 
 
-@pytest.mark.parametrize("mode", ["prune", "delete", "completion"])
-def test_missing_deletion_epoch_or_reward_ledger_prevents_partial_apply(tmp_path, mode):
+@pytest.mark.parametrize("mode", ["prune", "delete"])
+def test_missing_deletion_epoch_prevents_partial_apply(tmp_path, mode):
     with bound(tmp_path / "tasks.sqlite3", snapshot=True) as store:
         record = TaskRecord(task=Task(title="Tree", subtasks=(Subtask(title="Keep"),)))
         first = incoming(store, record)
@@ -259,13 +259,15 @@ def test_unsaved_ui_input_can_protect_root_without_mutating_the_queue(tmp_path):
         assert store.get_task(record.task.id) == record.task
 
 
-def test_valid_orphan_caption_is_blocked_until_local_archived_calendar_support(tmp_path):
+def test_valid_orphan_caption_is_preserved_without_fake_task(tmp_path):
     with bound(tmp_path / "tasks.sqlite3", snapshot=True) as store:
         orphan = BlockRecord(block=event(uuid4()), archived_task_title="Retained cloud task")
         result = store.apply_sync_incoming(incoming(store, orphan), bootstrap=True)
-        assert result.status == "blocked" and "inbound_archived_calendar_pending" in result.reasons
-        assert store.read_sync_applied_snapshot() is None
-        assert not store.list_work_blocks()
+        assert result.status == "applied"
+        assert store.list_orphan_calendar_titles() == {orphan.block.id: orphan.archived_task_title}
+        assert store.read_sync_applied_snapshot() is not None
+        assert store.list_work_blocks() == (orphan.block,)
+        assert not store.list_tasks()
 
 
 def test_new_snapshot_watermark_advances_even_without_entity_changes(tmp_path):

@@ -1,5 +1,43 @@
 # Текущее состояние
 
+## Третий блок T41c5e завершён
+
+29 ноября 2026. Реализованы incoming ordinary/regular/history lifecycle,
+calendar/category archive и orphan captions, local retention/trash/files,
+version/capture proof, completion dedupe и новые remote garden awards один раз.
+InitialMergeService создаёт backup и привязанный к профилю/очереди/snapshot
+предпросмотр; local/remote choices не обходят pending/UUID/epoch guards.
+Структурный initial remote choice сохраняет удаляемые местные ветки/файлы в trash.
+Контракт: SYNC_BLOCK3_ACCEPTANCE.md. Tasks v25, Garden v7, deps прежние.
+
+46 новых lifecycle сценариев; focused source/store/trash/outbox/prepare 125 passed
+(15,20 с), /tmp/ritm-third-provenance-final.log. Final expanded 1122 passed/11 deselected
+(110,84 с), /tmp/ritm-third-final-verified.log. GUI Linux offscreen 5 passed (39,21 с),
+/tmp/ritm-third-gui-final.log. Ruff check/format 19 Python, qmllint двух
+изменённых QML и diff --check passed. Native X11 попытка 3 failed (2,97 с):
+нет соединения с display :0, /tmp/ritm-third-native.log; успешной native
+проверки нет. Windows/manual/full app pytest не выполнялись. Сеть/аккаунты/
+платные запросы/личный профиль не использованы, только temporary fake profiles.
+
+Новые файлы: storage/sync_lifecycle.py и sync_merge.py,
+application/sync_merge.py, tests/test_sync_inbound_lifecycle.py и acceptance doc.
+Изменены inbound pure/storage, sqlite/schema/backup/capture/outbox/source,
+garden_events, calendar UI/QML, historical test fixtures и docs.
+Backup сохраняет completion_claims/orphan captions, очищает sync version/clock/
+capture evidence только в копии; v24 migration сеет старые claims. Старые
+frozen requests не меняются. Auth plan и пользовательские assets/theme_*,
+Mint Rhythm Wave and Sprout.png, generated_images не затронуты.
+Checkpoint: локальный commit «feat: complete desktop sync inbound merge block»
+(этот статус включён в него).
+
+Точное следующее действие после фиксации: T41c5f — четвёртый блок worker/runtime/
+UI с подменным transport, InitialMergeService/dirty editor protection/общим
+поясом и offline/retry/cancel. Затем T41c5g — два fake клиента и end-to-end
+приёмка T41c. Реальный сервер/регистрация/сеть не начинать до завершения T41c.
+Исторические incomplete/unsupported checkpoints ниже заменены acceptance v25.
+
+# Текущее состояние
+
 ## Локальный календарный архив: основание для incoming deletes
 
 29 ноября, T41c5e in_progress. Tasks schema v24, Garden v7, зависимости прежние.

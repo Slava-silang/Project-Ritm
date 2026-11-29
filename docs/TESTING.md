@@ -1,5 +1,12 @@
 # Проверка «Ритма»
 
+## Третий блок — приёмка
+
+Final expanded: 1122 passed/11 deselected (110,84 с),
+/tmp/ritm-third-final-verified.log. Ruff check/format 19 Python и diff passed.
+
+Новые tests/test_sync_inbound_lifecycle.py входят в test_sync_*.py: 46 новых lifecycle сценариев; focused с source/store/trash/outbox/prepare 125 passed (15,20 с), /tmp/ritm-third-provenance-final.log. 5 GUI Linux offscreen passed (39,21 с), /tmp/ritm-third-gui-final.log: calendar/backup/recurrence capture off/on/trash. Qmllint CalendarPane/DayTimeline passed, /tmp/ritm-third-qmllint.log. Native X11 попытка 3 failed (2,97 с): нет соединения с display :0, /tmp/ritm-third-native.log; не считать native проверкой. Windows/manual/full pytest не выполнялись. Contract/coverage: SYNC_BLOCK3_ACCEPTANCE.md.
+
 ## Local calendar archive storage — schema v24
 
 Focused 80 passed/1 deselected (11,78 с), /tmp/ritm-calendar-archive-focused-final.log:

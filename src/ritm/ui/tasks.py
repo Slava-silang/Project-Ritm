@@ -1588,6 +1588,7 @@ class TaskController(QObject):
                     today=self._clock().astimezone(self._zone).date(),
                     zone=self._zone,
                     sources=source_urls,
+                    archived_titles=store.list_orphan_calendar_titles(),
                 )
                 categories = [{"id": str(x.id), "title": x.title} for x in store.list_categories()]
                 names = {x["id"]: x["title"] for x in categories}

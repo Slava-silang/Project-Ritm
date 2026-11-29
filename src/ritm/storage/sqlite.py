@@ -26,6 +26,8 @@ from ritm.storage.sync_block_capture import BLOCK_CAPTURE_SCHEMA
 from ritm.storage.sync_capture import CAPTURE_SCHEMA, SyncCaptureMixin
 from ritm.storage.sync_inbound import INBOUND_SCHEMA, SyncInboundMixin
 from ritm.storage.sync_intents import SYNC_SCHEMA, SyncIntentMixin
+from ritm.storage.sync_lifecycle import LIFECYCLE_SCHEMA, SyncLifecycleMixin
+from ritm.storage.sync_merge import SyncMergeMixin
 from ritm.storage.sync_outbox import OUTBOX_SCHEMA, SyncOutboxMixin
 from ritm.storage.sync_prepare_loop import SyncPrepareLoopMixin
 from ritm.storage.sync_prepared import PREPARED_SCHEMA, SyncPreparedMixin
@@ -34,7 +36,7 @@ from ritm.storage.sync_snapshot import SNAPSHOT_SCHEMA, SyncSnapshotMixin
 from ritm.storage.sync_source import SyncSourceMixin
 
 APPLICATION_ID = 0x5249544D
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 25
 SOURCE_SCHEMA = (
     "CREATE TABLE source_links (key TEXT PRIMARY KEY NOT NULL, fingerprint TEXT NOT NULL, "
     "url TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('task','event')), "
@@ -200,6 +202,8 @@ ATTACHMENT_OWNER = """
 
 
 class TaskStore(
+    SyncMergeMixin,
+    SyncLifecycleMixin,
     CalendarArchiveMixin,
     SyncInboundMixin,
     SyncPrepareLoopMixin,
@@ -290,6 +294,20 @@ class TaskStore(
                 if version < 23:
                     for statement in INBOUND_SCHEMA:
                         self._db.execute(statement)
+                if version < 25:
+                    for statement in LIFECYCLE_SCHEMA:
+                        self._db.execute(statement)
+                    for row in self._db.execute("SELECT id FROM nodes WHERE kind=0").fetchall():
+                        self._remember_completion_claims(self.get_task(UUID(row[0])))
+                    for row in self._db.execute("SELECT before_json FROM trash").fetchall():
+                        self._remember_completion_claims(decode_task(row[0]))
+                    applied = self._read_sync_applied_snapshot()
+                    if applied is not None:
+                        self._remember_incoming_versions(applied)
+                        self._db.execute(
+                            "INSERT INTO sync_inbound_clock VALUES (1,?)",
+                            (instant_us(self._clock()),),
+                        )
                 if version < 24:
                     for statement in CALENDAR_ARCHIVE_SCHEMA:
                         self._db.execute(statement)
@@ -336,6 +354,8 @@ class TaskStore(
             for statement in INBOUND_SCHEMA:
                 self._db.execute(statement)
             for statement in CALENDAR_ARCHIVE_SCHEMA:
+                self._db.execute(statement)
+            for statement in LIFECYCLE_SCHEMA:
                 self._db.execute(statement)
             create_source(self._db)
             self._db.execute(f"PRAGMA application_id={APPLICATION_ID}")
@@ -658,6 +678,8 @@ class TaskStore(
             self._save_child(child, task.id, position, 1, child.weight)
             for item_position, item in enumerate(child.items):
                 self._save_child(item, child.id, item_position, 2, None)
+        if not restore_event:
+            self._remember_completion_claims(task)
         if garden_subscribed and before != task:
             self._garden_event(
                 "task",
@@ -957,6 +979,7 @@ class TaskStore(
             self._write_task(
                 restored, restore_root=current is None and entry["kind"] == 0, restore_event=True
             )
+            self._remember_completion_claims(restored)
             if current is None and entry["kind"] == 0:
                 self._restore_linked_work_blocks(restored.id)
                 self._capture_task_blocks(restored, restored=True)
@@ -974,7 +997,10 @@ class TaskStore(
         end = instant_us(window_end) if window_end is not None else None
         if start is not None and end is not None and end <= start:
             raise ValueError("Конец периода должен быть позже начала")
-        conditions = ["(b.task_id IS NULL OR n.kind=0)", "a.block_id IS NULL"]
+        conditions = [
+            "(b.task_id IS NULL OR n.kind=0 OR o.block_id IS NOT NULL)",
+            "a.block_id IS NULL",
+        ]
         parameters = []
         if task_id is not None:
             conditions.append("b.task_id=?")
@@ -987,7 +1013,8 @@ class TaskStore(
             parameters.append(end)
         rows = self._db.execute(
             "SELECT b.* FROM work_blocks b LEFT JOIN nodes n ON n.id=b.task_id "
-            "LEFT JOIN work_block_archive a ON a.block_id=b.id WHERE "
+            "LEFT JOIN work_block_archive a ON a.block_id=b.id "
+            "LEFT JOIN calendar_orphans o ON o.block_id=b.id WHERE "
             + " AND ".join(conditions)
             + " ORDER BY b.starts_us,b.id",
             parameters,
@@ -1008,7 +1035,9 @@ class TaskStore(
         row = self._db.execute(
             "SELECT b.* FROM work_blocks b LEFT JOIN nodes n ON n.id=b.task_id "
             "LEFT JOIN work_block_archive a ON a.block_id=b.id "
-            "WHERE b.id=? AND (b.task_id IS NULL OR n.kind=0) AND a.block_id IS NULL",
+            "LEFT JOIN calendar_orphans o ON o.block_id=b.id "
+            "WHERE b.id=? AND (b.task_id IS NULL OR n.kind=0 OR o.block_id IS NOT NULL) "
+            "AND a.block_id IS NULL",
             (str(identifier),),
         ).fetchone()
         return self._read_work_block(row) if row is not None else None

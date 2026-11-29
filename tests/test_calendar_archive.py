@@ -97,7 +97,9 @@ def test_v23_migration_keeps_blocks_and_root_trash(tmp_path):
         store.create_work_block(block)
         trash = service.delete_node(task.id, task.id)
     with sqlite3.connect(path) as db:
-        db.execute("DROP TABLE work_block_archive")
+        from migration_support import drop_later_task_tables
+
+        drop_later_task_tables(db, 23)
         db.execute("PRAGMA user_version=23")
     with TaskStore(path) as store:
         assert store._db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
