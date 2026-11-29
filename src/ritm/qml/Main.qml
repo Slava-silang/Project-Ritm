@@ -15,9 +15,52 @@ ApplicationWindow {
     property var assistant: null
     property var planner: null
     property var companion: null
+    property var updates: null
     property var desktop: null
     required property var backend
     property alias appearance: uiAppearance
+    Connections {
+        target: window.updates
+        function onOffered() { updateDialog.open(); }
+    }
+    EditorDialog {
+        id: updateDialog
+        objectName: "updateDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(window.appearance.dp(500), window.width - 32)
+        title: qsTr("Доступно обновление Ритма")
+        modal: true
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 12
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Вышла версия %1. Открыть страницу выпуска на GitHub? Там можно скачать обновление для своей системы.").arg(window.updates ? window.updates.version : "")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: window.appearance.colors.text
+            }
+            RitmButton {
+                appearance: window.appearance
+                objectName: "openUpdateRelease"
+                text: qsTr("Открыть выпуск")
+                onClicked: { if (window.updates.openRelease()) updateDialog.close(); }
+            }
+            RitmButton {
+                appearance: window.appearance
+                objectName: "postponeUpdate"
+                text: qsTr("Позже")
+                onClicked: updateDialog.close()
+            }
+            RitmButton {
+                appearance: window.appearance
+                objectName: "skipUpdateVersion"
+                text: qsTr("Пропустить эту версию")
+                onClicked: { window.updates.skipVersion(); updateDialog.close(); }
+            }
+        }
+    }
     Appearance {
         id: uiAppearance
         objectName: "uiAppearance"

@@ -1,5 +1,27 @@
 # Текущее состояние
 
+## Проверка обновлений standalone desktop — T30b1 done
+
+29 ноября 2026. По запросу пользователя источник — публичный GitHub Releases
+Slava-silang/Ritm-Decktop. Один async check при обычном старте, окно с открытием
+release/«Позже»/skip версии (updates.ini); нет сервера/аккаунта/токена.
+Timeout/ограничение ответа/проверка stable числовых версий/TLS/без redirects;
+ошибки сети и отсутствие выпуска не мешают работе. --no-update-check и smoke
+не обращаются к GitHub. Скачивание/исполнение пакета не добавлены: T30/T30a/
+остаток T30b с подписями и платформенной установкой остаются открытыми.
+
+Изменены app.py/Main.qml; новые ui/updates.py, test_updates.py,
+ui_updates_scenario.py, UPDATES.md и записи в docs. Qt dependencies/БД/версия
+0.1.0 не менялись. 33 passed (35,65 с), /tmp/ritm-updates-acceptance.log:
+fake network, QML update dialog, task UI/start/exit regression. Ruff check/format
+4 Python, qmllint Main.qml и diff passed. Windows/native/manual/реальная установка
+не проверены; релизы/ключи/сервер не публиковались. Read-only GitHub connector
+подтвердил публичный release repo; реальные tests без сети и личных данных.
+Параллельные изменения PNG-компаньонов сохранены, в этот commit не включены.
+Checkpoint: локальный commit «feat: check desktop updates from GitHub Releases».
+Далее основной план T41c5f; упаковка/установка — T30/T30a/T30b отдельно.
+
+
 ## Третий блок T41c5e завершён
 
 29 ноября 2026. Реализованы incoming ordinary/regular/history lifecycle,

@@ -1,5 +1,15 @@
 # Архитектурная основа
 
+## Desktop release discovery — T30b1
+
+ui/updates.py: isolated async QNetworkAccessManager, fixed public latest endpoint,
+bounded reply/timeout, numeric stable comparator, QSettings skip версии. app.py
+запускает один check после загрузки окна, закрывает reply при выходе; smoke и
+--no-update-check исключают сеть. Main.qml показывает предложение; явное согласие
+открывает fixed GitHub release URL через QDesktopServices. Нет установки/выполнения
+кода, профиля в запросе, связей с sync server или AI credentials. UPDATES.md.
+
+
 ## Третий блок — atomic inbound lifecycle
 
 Tasks v25: SyncLifecycleMixin (completion/version/capture evidence и orphan captions), SyncMergeMixin (review token/choices), application InitialMergeService (backup/review/apply). Схемы, правила сохранения и границы runtime — SYNC_BLOCK3_ACCEPTANCE.md. Предыдущие записи об unsupported role/completion/calendar gates ниже — история, заменены этим блоком. Garden v7 и зависимости прежние.

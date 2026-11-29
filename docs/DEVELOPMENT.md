@@ -1,5 +1,16 @@
 # Окружение, запуск и выпуск
 
+## Публикация standalone обновлений через GitHub
+
+T30b1: source __version__ → stable vX.Y.Z release в Slava-silang/Ritm-Decktop.
+UPDATES.md содержит процесс публикации проверенных пакетов и границу T30b.
+При обычном старте один async check; skip хранится в profile/updates.ini.
+Для offline-разработки: .venv/bin/python -m ritm --no-update-check.
+--smoke-test всегда без update network; fake tests: pytest tests/test_updates.py.
+Своего сервера или GitHub API-ключа пользователю не нужно. Подписанная установка
+поверх предыдущей версии отдельно T30/T30a/T30b, Windows отдельно T32.
+
+
 ## T41c5e — третий блок реализован
 
 Tasks v25/garden v7, зависимости прежние. Перед продолжением читать SYNC_BLOCK3_ACCEPTANCE.md. Backup до v24 поддержан; профиль v25 нельзя открывать старым клиентом или вручную понижать user_version. InitialMergeService требует tasks.sqlite3 именно открытого профиля, создаёт копию и review token; runtime обязан запросить выбор. Далее четвёртый блок T41c5f: worker/UI и подменный transport, не сервер.

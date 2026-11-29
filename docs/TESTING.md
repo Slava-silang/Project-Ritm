@@ -1,5 +1,15 @@
 # Проверка «Ритма»
 
+## Проверка GitHub Releases при запуске — T30b1
+
+33 passed (35,65 с), /tmp/ritm-updates-acceptance.log: test_updates + test_task_ui.
+Fake network покрывает versions/draft/prerelease/URL/skip/one-shot/status/TLS/
+malformed/oversized/cancel; новый QML сценарий реально нажимает три кнопки.
+Сеть/браузер подменены, temporary profiles. Ruff check/format 4 Python,
+qmllint Main.qml и diff passed. Windows/native/manual/install не проверены.
+UPDATES.md описывает публикацию; ни релиз, ни updater installer не выпускались.
+
+
 ## Третий блок — приёмка
 
 Final expanded: 1122 passed/11 deselected (110,84 с),

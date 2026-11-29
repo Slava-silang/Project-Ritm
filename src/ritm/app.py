@@ -22,6 +22,7 @@ def load_window(
     connection=None,
     planner=None,
     companion=None,
+    updates=None,
 ) -> QQmlApplicationEngine:
     """Загрузить ресурсы установленного пакета независимо от рабочей папки."""
     engine = QQmlApplicationEngine()
@@ -33,6 +34,7 @@ def load_window(
             "connection": connection,
             "planner": planner,
             "companion": companion,
+            "updates": updates,
         }
     )
     qml_path = Path(__file__).resolve().parent / "qml" / "Main.qml"
@@ -52,6 +54,9 @@ def main() -> int:
     )
     parser.add_argument("--profile", type=Path, help="Отдельная папка данных для проверки.")
     parser.add_argument("--start-hidden", action="store_true", help="Скрыть окно при наличии трея.")
+    parser.add_argument(
+        "--no-update-check", action="store_true", help="Запустить без проверки обновлений."
+    )
     parser.add_argument("--extract-text", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.extract_text is not None:
@@ -98,6 +103,7 @@ def main() -> int:
     connection = None
     planner = None
     companion = None
+    updates = None
     try:
         if not args.smoke_test:
             from ritm.platform.desktop import DesktopIntegration
@@ -133,7 +139,15 @@ def main() -> int:
             from ritm.platform.companion import CompanionController
 
             companion = CompanionController(profile, controller, open_main=desktop.showWindow)
-        engine = load_window(controller, desktop, assistant, connection, planner, companion)
+        if not args.smoke_test and not args.no_update_check:
+            from ritm.ui.updates import UpdateController
+
+            updates = UpdateController(profile)
+        engine = load_window(
+            controller, desktop, assistant, connection, planner, companion, updates
+        )
+        if updates is not None:
+            QTimer.singleShot(1200, updates.start)
         if desktop is not None:
             desktop.attach(engine.rootObjects()[0], args.start_hidden)
         if sys.platform.startswith("linux") and not args.smoke_test:
@@ -147,6 +161,8 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 1
     finally:
+        if updates is not None:
+            updates.close()
         if companion is not None:
             companion.close()
         if planner is not None:
