@@ -77,6 +77,7 @@ def save(picker, path, file_name=None):
     app.processEvents()
     assert field.property("text") == name, field.property("text")
     picker.accept()
+    gui.wait_for(lambda: not picker.property("visible"), "export dialog closed")
     gui.wait_for(path.is_file, "export file written")
     gui.idle()
     assert not controller.error, controller.error

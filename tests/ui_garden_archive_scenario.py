@@ -54,6 +54,8 @@ app = QApplication([])
 controller = TaskController(profile, clock=lambda: now, zone=UTC)
 engine = load_window(controller)
 window = engine.rootObjects()[0]
+if "--wide" in sys.argv:
+    window.setWidth(1600)
 gui = GuiHarness(app, window, controller)
 
 
@@ -67,6 +69,7 @@ try:
     controller.saveAppearance("dusk", 100)
     gui.idle()
     gui.click("gardenButton")
+    assert gui.item("gardenPane").property("narrow") is ("--wide" not in sys.argv)
     before = saved()
     if mode == "limit":
         assert controller.gardenArchive["count"] == 20

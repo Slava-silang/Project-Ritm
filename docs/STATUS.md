@@ -1,3 +1,34 @@
+# Текущее состояние — готовность desktop перед T31
+
+29 ноября 2026: запрос проверить самостоятельную версию без собственного сервера.
+Вердикт: T31 не начинался, поскольку T30/T30a остаются todo. Текущий source/wheel
+есть, но dist содержит старый T02 (один application QML/155 строк, без сада и
+трёх новых pets); нынешний Main.qml — 3138 строк/34 QML в source. Актуальный
+standalone и N→N+1 на чистом Linux не проверены. T41/T42 не блокируют offline
+выпуск; Claude/бабочки/API-ключи не возвращались в обязательный объём.
+
+DESKTOP_READINESS.md фиксирует состав/ограничения. Wheel в /tmp: 517 записей,
+41 288 029 байт, все QML и runtime pets/garden; forbidden path matches 0.
+check_garden_wheel passed: Qt 98 игровых PNG/100 клеток вне checkout.
+Ruff src/tests/scripts, qmllint 34 QML и diff passed.
+Первый full: 1789 passed/27 failed (992,29 с), /tmp/ritm-desktop-readiness-full.log.
+Это не зелёный единый запуск. 20 failures — запрещённые localhost sockets:
+разрешённые fake повторы ChatGPT 24 / Ollama 9 / Gmail 1 / media 1 passed.
+Остальные 7 — старый test harness/fixture: GUI garden/archive/export/month/
+Pomodoro после правок 41 passed (134,68 с), weekly 4 passed (6,08 с).
+Все исходные failures покрыты повторами, полный прогон после test-only изменений
+не повторялся. Windows/native/manual/security/performance/install не заявлены.
+
+Изменены только шесть test-helper/scenario/fixture файлов и документация;
+app source/схемы/PNG/deps не менялись. Прямые backend calls вместо UI не вводились,
+production migration не ослаблялась. Полный исходный source fingerprint не изменился
+(см. DESKTOP_READINESS). Никаких настоящих аккаунтов/платных запросов/публикации.
+Параллельная работа T29a–T29c не включена в этот commit.
+Checkpoint: локальный commit «test: verify desktop readiness before release».
+Точное следующее действие по desktop-запросу: T30 (актуальная standalone упаковка),
+затем T30a (установка поверх прежней с сохранением профиля), затем T31. Серверную
+часть не начинать; не объявлять T30/T30a/T31 выполненными по результату wheel.
+
 # Текущее состояние
 
 ## Проверка обновлений standalone desktop — T30b1 done

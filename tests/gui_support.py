@@ -86,7 +86,63 @@ class GuiHarness:
             ancestor = ancestor.parentItem()
 
     def click(self, name):
-        target = self.item(name)
+        garden_sections = {"gardenCurrentTab": 0, "gardenArchiveTab": 1, "gardenFavoritesTab": 2}
+        garden_header = {
+            *garden_sections,
+            "gardenFavorite",
+            "gardenArchiveMonth",
+            "gardenExport",
+            "closeGarden",
+        }
+        if name in garden_header:
+            drawer = self.item("gardenDrawer")
+            if drawer.property("visible"):
+                QTest.keyClick(self.window, Qt.Key.Key_Escape)
+                self.wait_for(lambda: not drawer.property("visible"), "garden drawer closed")
+        try:
+            target = self.item(name)
+        except AssertionError:
+            lazy_garden = name.startswith(("gardenBuy_", "gardenChoose_")) or name in (
+                "gardenMove",
+                "gardenStash",
+                "gardenGrow",
+                "gardenSell",
+                "gardenShopTab",
+                "gardenInventoryTab",
+                "gardenBuyFertilizer",
+                "gardenProgressButton",
+            )
+            if not lazy_garden:
+                raise
+            self.click("gardenTools")
+            target = self.item(name)
+        if name in garden_sections and not target.isVisible():
+            self.click("gardenArchiveSection")
+            popup = self.item("gardenArchiveSectionPopup")
+            self.wait_for(lambda: popup.property("visible"), "garden section menu opened")
+            content = popup.property("contentItem").property("contentItem")
+
+            def options():
+                return [
+                    item
+                    for item in content.childItems()
+                    if item.metaObject().indexOfProperty("index") >= 0
+                    and item.property("index") == garden_sections[name]
+                ]
+
+            self.wait_for(lambda: bool(options()), "garden section option created")
+            option = options()[0]
+            point = option.mapToScene(QPointF(option.width() / 2, option.height() / 2)).toPoint()
+            QTest.mouseClick(
+                self.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point
+            )
+            self.idle()
+            expected = ("current", "recent", "favorites")[garden_sections[name]]
+            self.wait_for(
+                lambda: self.item("gardenPane").property("archiveTab") == expected,
+                "compact garden section selected",
+            )
+            return
         if (
             name in ("backupsButton", "systemButton", "appearanceButton", "companionButton")
             and not target.isVisible()

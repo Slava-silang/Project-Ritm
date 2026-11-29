@@ -24,8 +24,10 @@ def test_archive_lists_share_months_sort_favorites_and_fall_back_after_expiry():
     assert archive_view(archive, "2024-01")["selectedMonth"] == "2026-11"
 
 
-@pytest.mark.parametrize("mode", ["view", "limit", "restore"])
-def test_archive_gui(tmp_path, mode):
+@pytest.mark.parametrize(
+    "mode,wide", [("view", False), ("limit", False), ("restore", False), ("view", True)]
+)
+def test_archive_gui(tmp_path, mode, wide):
     env = {
         **os.environ,
         "QT_QPA_PLATFORM": os.environ.get("RITM_UI_PLATFORM", "offscreen"),
@@ -35,7 +37,7 @@ def test_archive_gui(tmp_path, mode):
     script = str(Path(__file__).with_name("ui_garden_archive_scenario.py"))
     for step in (mode, "reopen") if mode == "view" else (mode,):
         result = subprocess.run(
-            [sys.executable, script, str(tmp_path), step],
+            [sys.executable, script, str(tmp_path), step] + (["--wide"] if wide else []),
             env=env,
             cwd=tmp_path,
             capture_output=True,

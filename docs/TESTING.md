@@ -1,5 +1,24 @@
 # Проверка «Ритма»
 
+## Проверка готовности desktop перед T31 — 29 ноября
+
+Первичный full: 1789 passed / 27 failed (992,29 с),
+/tmp/ritm-desktop-readiness-full.log — НЕ зелёный полный прогон.
+20 failures требуют localhost: разрешённые fake повторы test_chatgpt 24 passed
+(10,24 с), ollama_http 9 (4,63 с), google loopback 1 (0,20 с), media subscription 1
+(0,54 с). Семь stale GUI/fixture failures: после обновления harness под compact
+menu/lazy drawer, SaveFile close, sidebar и корректный v5 schema downgrade
+41 garden/archive/export/month/Pomodoro passed (134,68 с),
+/tmp/ritm-readiness-ui-verified.log; weekly 4 passed (6,08 с),
+/tmp/ritm-readiness-statistics-recheck.log. Добавлен wide archive case; assertions
+сохранности/20 favorites/read-only/restart сохранены. Полный запуск после этих
+правок не повторялся; исходники приложения/production migrations не менялись.
+Ruff src/tests/scripts, format 6 изменённых Python, qmllint всех 34 QML и diff passed.
+Wheel 517 записей собран; проверка Qt PNG/проекции вне checkout passed.
+DESKTOP_READINESS.md: T30/T30a не готовы, T31 не начинался. Windows/native/реальная
+установка/аудит/замеры не проверены, тесты с временными профилями и подменами.
+
+
 ## Проверка GitHub Releases при запуске — T30b1
 
 33 passed (35,65 с), /tmp/ritm-updates-acceptance.log: test_updates + test_task_ui.
