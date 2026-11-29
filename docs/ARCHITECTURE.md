@@ -1,5 +1,14 @@
 # Архитектурная основа
 
+## Автономный источник релиза с 30 ноября
+
+Ritm-desktop — отдельный основной проект desktop-сборки. Его storage/sqlite.py
+содержит только CalendarArchiveMixin, RecurrenceMixin и GardenSourceMixin;
+Sync mixins/transport/queue/capture отсутствуют. storage/database_compat.py
+содержит исторический DDL для прежних профилей/backup, не сетевую логику.
+Общий src/ вне этой папки пока сохраняет разработку полной версии; нельзя
+заменять им автономные файлы. Комплектность/проверки: DESKTOP_SOURCE_AUDIT.md.
+
 ## T30p — изолированные входные данные компилятора
 
 scripts/release_inputs.py создаёт content-addressed snapshot по

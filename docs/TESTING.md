@@ -1,5 +1,15 @@
 # Проверка «Ритма»
 
+## T30s — автономный исходный комплект
+
+Результаты и границы: DESKTOP_SOURCE_AUDIT.md. Проверки запускались с
+PYTHONPATH=Ritm-desktop/src и внешними temporary tests/profiles. Основной
+набор 46 passed/4 sync deselected; expanded 124 passed/1 explicit capture
+failed; offline UI recheck 15 passed/1 capture deselected. Wheel/Qt/smoke/
+deploy dry-run/lock/import graph/точный file inventory прошли. Внутри
+Ritm-desktop тесты и артефакты не хранить. Это не полный green pytest
+и не проверка новой standalone-поставки на чистой ОС.
+
 ## T12b — удаление самостоятельных событий
 
 30 ноября: tests/test_calendar_events.py — 9 passed (14,42 с),

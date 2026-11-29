@@ -1,3 +1,45 @@
+# Автономный релизный проект — T30s завершён
+
+30 ноября: по прямому запросу пользователя Ritm-desktop теперь основной
+комплект исходников для автономной сборки/релиза, не временная выгрузка.
+499 файлов / 42 483 685 байт. Из него удалены tests/docs/GLOSSARY/старый export
+manifest, диагностические скрипты и Dockerfile.smoke; оставлены 3 build scripts,
+код, QML, manifest-only графика, pyproject/lock/spec и краткие инструкции.
+Общие исходники вне Ritm-desktop не менялись; новые runtime-правки выполнять
+в Ritm-desktop, НЕ перезаписывать его из старой серверной ветки.
+
+Удалены все sync_*/_sync_wire модули, Sync mixins, capture hooks задач/категорий/
+календаря/повторов и объединение/очереди/аккаунты. Рабочие локальные повторы,
+сад/награды, календарь и backup сохранены. database_compat.py — только прежний
+SQLite DDL/миграция структуры/очистка копий; v25 и старые таблицы сохраняются
+для совместимости, без протокола, транспорта, регистрации или обработки очередей.
+Локальное чтение названий архивных блоков перенесено в calendar_archive.py.
+GitHub Releases/ChatGPT/Copilot/Ollama/Gmail остаются desktop-подключениями.
+
+uv.lock обновлён: удалены dev pytest/ruff и их отдельные зависимости,
+packaging добавлен явно в build group. uv lock --check --offline passed (33 packages).
+Offline resolve сначала не смог использовать недостающие cached metadata;
+обычный разрешённый uv lock завершился, runtime версии не менялись.
+Внешние проверки /tmp/ritm-desktop-checks (НЕ внутри исходного комплекта):
+46 core passed/4 server cases deselected (59,51 с); 124 regression passed,
+1 case --capture закономерно failed на удалённом sync module (223,00 с).
+Отдельный offline task UI: 15 passed/1 capture deselected (19,86 с).
+Начальные GUI failures после отделения исправлены переносом local title reader.
+Старый профиль v25 → автономный TaskStore → backup/restore passed, cloud APIs absent.
+Ruff/format 92 Python passed; internal import graph missing=0.
+Wheel 490 entries: каждый выбранный package input побайтно сверён,
+Qt 359 изображений/98 garden sprites/3 animations passed.
+Prepare (524 files), isolated source smoke и deploy dry-run passed.
+После проверок build/cache удалены из Ritm-desktop; extra/missing=0.
+
+Подробности — DESKTOP_SOURCE_AUDIT.md. Полная повторная Nuitka-компиляция,
+чистый Linux, Windows, native UI, T30a и аудит безопасности пока не выполнены.
+Исходники автономного проекта теперь сохраняются в локальном Git основного
+workspace; внутренний .git/история в Ritm-desktop не копируются. Commit:
+«refactor: isolate desktop release source without cloud synchronization».
+Следующее действие: T30/T30a — собрать из Ritm-desktop, проверить standalone,
+добавить установку/ярлык и безопасную замену версии с сохранением профиля.
+
 # Стабильный desktop — T12b завершён
 
 30 ноября: начата подготовка стабильной автономной версии по согласованному
