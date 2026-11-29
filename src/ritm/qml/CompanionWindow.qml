@@ -15,29 +15,44 @@ Window {
         id: petImage
         objectName: "companionImage"
         x: 16
-        y: 16
+        y: 116 + petWindow.companion.frameOffset
         width: parent.width - 32
         height: width
-        source: petWindow.companion.state.image
+        source: petWindow.companion.frameImage
         fillMode: Image.PreserveAspectFit
-        asynchronous: true
-        smooth: true
+        asynchronous: false
+        smooth: false
     }
     Rectangle {
+        id: speechBubble
+        objectName: "companionSpeechBubble"
+        visible: petWindow.companion.state.phrase.length > 0
         x: 8
-        y: petWindow.companion.state.size
+        y: 8
         width: parent.width - 16
-        height: 88
+        height: 80
+        radius: 12
         color: "#fff9e9"
         border.color: "#806d4b"
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height - 6
+            width: 12
+            height: 12
+            rotation: 45
+            color: speechBubble.color
+            z: -1
+        }
         Text {
+            objectName: "companionSpeechText"
             anchors.fill: parent
-            anchors.margins: 8
-            text: petWindow.companion.state.status + (petWindow.companion.state.phrase ? "\n" + petWindow.companion.state.phrase : "")
+            anchors.margins: 10
+            text: petWindow.companion.state.phrase
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: "#302d26"
-            font.pixelSize: 12
+            font.pixelSize: petWindow.width < 200 ? 10 : 12
+            horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
     }

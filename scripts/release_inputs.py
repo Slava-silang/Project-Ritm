@@ -245,7 +245,10 @@ def prepare(root, parent):
             "--include-package-data=tzdata",
             "--include-module=keyring.backends.SecretService",
         ]
-        args += ["--include-distribution-metadata=" + name for name in sorted(dependencies)]
+        # Only the SDK version is queried explicitly at runtime. Dependency closure
+        # also contains build-only helpers (e.g. pycparser) that Nuitka does not
+        # include; requesting their metadata makes standalone analysis fail.
+        args.append("--include-distribution-metadata=github-copilot-sdk")
         config["nuitka"]["extra_args"] = shlex.join(args)
         with (stage / "pysidedeploy.spec").open("w") as output:
             config.write(output)

@@ -64,6 +64,15 @@ try:
         gui.click("applyCompanion")
         ready()
         assert pet.window.isVisible() and pet.state["pet"] == "cat"
+        first_frame = pet.frameImage
+        gui.wait_for(lambda: pet.frameImage != first_frame)
+        assert "/ritm-kitten/frames/" in pet.frameImage
+        pet._settings["reduce_motion"] = True
+        pet._animate(force=True)
+        still = pet.frameImage
+        QTest.qWait(1200)
+        assert pet.frameImage == still
+        pet._settings["reduce_motion"] = False
         gui.click("closeCompanionSettings")
         rect = app.primaryScreen().availableGeometry()
         target = rect.topLeft() + QPoint(100, 100)
@@ -74,7 +83,7 @@ try:
         pet.window.show()
         QTest.qWait(200)
         assert not pet.window.mask().contains(QPoint(2, 2))
-        assert pet.window.mask().contains(QPoint(112, 112))
+        assert pet.window.mask().contains(QPoint(112, 212))
         if app.platformName() == "xcb":
             x11 = ctypes.CDLL("libX11.so.6")
             xtest = ctypes.CDLL("libXtst.so.6")
@@ -111,14 +120,14 @@ try:
 
                 native_click(pet.window.position() + QPoint(2, 2))
                 assert underlay.clicks == 1
-                native_click(pet.window.position() + QPoint(112, 112))
+                native_click(pet.window.position() + QPoint(112, 212))
                 assert underlay.clicks == 1
             finally:
                 x11.XCloseDisplay(display)
         before = pet.window.position()
-        QTest.mousePress(pet.window, Qt.LeftButton, pos=QPoint(112, 112))
-        QTest.mouseMove(pet.window, QPoint(140, 140), 50)
-        QTest.mouseRelease(pet.window, Qt.LeftButton, pos=QPoint(140, 140))
+        QTest.mousePress(pet.window, Qt.LeftButton, pos=QPoint(112, 212))
+        QTest.mouseMove(pet.window, QPoint(140, 240), 50)
+        QTest.mouseRelease(pet.window, Qt.LeftButton, pos=QPoint(140, 240))
         assert pet.window.position() != before
         QTest.qWait(250)
         ready()

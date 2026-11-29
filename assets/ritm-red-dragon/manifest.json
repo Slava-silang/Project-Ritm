@@ -1,0 +1,408 @@
+{
+  "version": 1,
+  "character": "red_chinese_dragon",
+  "canvas_px": [
+    512,
+    512
+  ],
+  "anchor_px": [
+    256,
+    443
+  ],
+  "clips": {
+    "idle_1": {
+      "title": "Ожидание 1",
+      "loop": true,
+      "duration_ms": 2530,
+      "start_state": "idle_1",
+      "end_state": "idle_1",
+      "frames": [
+        {
+          "file": "frames/idle_1/001.png",
+          "ms": 1560
+        },
+        {
+          "file": "frames/idle_1/002.png",
+          "ms": 150
+        },
+        {
+          "file": "frames/idle_1/003.png",
+          "ms": 820
+        }
+      ]
+    },
+    "idle_2": {
+      "title": "Ожидание 2",
+      "loop": true,
+      "duration_ms": 2230,
+      "start_state": "idle_2",
+      "end_state": "idle_2",
+      "frames": [
+        {
+          "file": "frames/idle_2/001.png",
+          "ms": 760
+        },
+        {
+          "file": "frames/idle_2/002.png",
+          "ms": 540
+        },
+        {
+          "file": "frames/idle_2/003.png",
+          "ms": 930
+        }
+      ]
+    },
+    "idle_1_to_2": {
+      "title": "Ожидание 1 → 2",
+      "loop": false,
+      "duration_ms": 970,
+      "start_state": "idle_1",
+      "end_state": "idle_2",
+      "frames": [
+        {
+          "file": "frames/idle_1_to_2/001.png",
+          "ms": 100
+        },
+        {
+          "file": "frames/idle_1_to_2/002.png",
+          "ms": 100
+        },
+        {
+          "file": "frames/idle_1_to_2/003.png",
+          "ms": 150
+        },
+        {
+          "file": "frames/idle_1_to_2/004.png",
+          "ms": 620
+        }
+      ]
+    },
+    "idle_2_to_1": {
+      "title": "Ожидание 2 → 1",
+      "loop": false,
+      "duration_ms": 1000,
+      "start_state": "idle_2",
+      "end_state": "idle_1",
+      "frames": [
+        {
+          "file": "frames/idle_2_to_1/001.png",
+          "ms": 120
+        },
+        {
+          "file": "frames/idle_2_to_1/002.png",
+          "ms": 155
+        },
+        {
+          "file": "frames/idle_2_to_1/003.png",
+          "ms": 105
+        },
+        {
+          "file": "frames/idle_2_to_1/004.png",
+          "ms": 620
+        }
+      ]
+    },
+    "focus_start": {
+      "title": "Начало фокуса",
+      "loop": false,
+      "duration_ms": 975,
+      "start_state": "idle_1",
+      "end_state": "focus_loop",
+      "frames": [
+        {
+          "file": "frames/focus_start/001.png",
+          "ms": 140
+        },
+        {
+          "file": "frames/focus_start/002.png",
+          "ms": 215
+        },
+        {
+          "file": "frames/focus_start/003.png",
+          "ms": 620
+        }
+      ]
+    },
+    "focus_loop": {
+      "title": "Работа в фокусе",
+      "loop": true,
+      "duration_ms": 2450,
+      "start_state": "focus_loop",
+      "end_state": "focus_loop",
+      "frames": [
+        {
+          "file": "frames/focus_loop/001.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/002.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/003.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/004.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/005.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/006.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/007.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/008.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/009.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/010.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/011.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/012.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/013.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/014.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/015.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/016.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/017.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/018.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/019.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/020.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/021.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/022.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/023.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/024.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/025.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/026.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/027.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/028.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/029.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/030.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/031.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/032.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/033.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/034.png",
+          "ms": 20
+        },
+        {
+          "file": "frames/focus_loop/035.png",
+          "ms": 30
+        },
+        {
+          "file": "frames/focus_loop/036.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/037.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/038.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/039.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/040.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/041.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/042.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/043.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/044.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/045.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/046.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/047.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/048.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/049.png",
+          "ms": 50
+        },
+        {
+          "file": "frames/focus_loop/050.png",
+          "ms": 50
+        }
+      ]
+    },
+    "focus_end": {
+      "title": "Конец фокуса",
+      "loop": false,
+      "duration_ms": 940,
+      "start_state": "focus_loop",
+      "end_state": "idle_1",
+      "frames": [
+        {
+          "file": "frames/focus_end/001.png",
+          "ms": 165
+        },
+        {
+          "file": "frames/focus_end/002.png",
+          "ms": 155
+        },
+        {
+          "file": "frames/focus_end/003.png",
+          "ms": 620
+        }
+      ]
+    },
+    "happy": {
+      "title": "Радость",
+      "loop": false,
+      "duration_ms": 1615,
+      "start_state": "idle_1",
+      "end_state": "idle_1",
+      "frames": [
+        {
+          "file": "frames/happy/001.png",
+          "ms": 140
+        },
+        {
+          "file": "frames/happy/002.png",
+          "ms": 90
+        },
+        {
+          "file": "frames/happy/003.png",
+          "ms": 100
+        },
+        {
+          "file": "frames/happy/004.png",
+          "ms": 105
+        },
+        {
+          "file": "frames/happy/005.png",
+          "ms": 235
+        },
+        {
+          "file": "frames/happy/006.png",
+          "ms": 100
+        },
+        {
+          "file": "frames/happy/007.png",
+          "ms": 120
+        },
+        {
+          "file": "frames/happy/008.png",
+          "ms": 105
+        },
+        {
+          "file": "frames/happy/009.png",
+          "ms": 620
+        }
+      ]
+    }
+  },
+  "static_frames": {
+    "idle_1": "frames/idle_1/001.png",
+    "idle_2": "frames/idle_2/001.png",
+    "working": "frames/focus_loop/001.png",
+    "happy": "frames/happy/005.png"
+  }
+}

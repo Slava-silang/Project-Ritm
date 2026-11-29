@@ -940,3 +940,7 @@ Taste/Impeccable и границы их проверки — docs/design/dark/DU
 Space, стрелками/Enter; Escape и повторное нажатие закрывают его.
 
 Проверка: `uv run --locked --no-sync pytest tests/test_appearance.py tests/test_dusk.py tests/test_desktop.py tests/test_companion.py tests/test_backup.py tests/test_profile_backup.py tests/test_focus_stability.py -q`.
+
+## PNG-компаньоны (T29a)
+
+Runtime-материалы: assets/ritm-red-dragon, ritm-kitten, ritm-jack-russell (manifest.json + frames). Не редактировать исходные PNG/JPG. Wheel force-include переносит эти файлы в ritm/assets; previews и HTML не нужны. Проверка: `UV_CACHE_DIR=/tmp/ritm-uv-cache uv run --locked --no-sync pytest tests/test_companion_animation.py tests/test_companion.py tests/test_companion_reactions.py tests/test_companion_shutdown.py tests/test_pomodoro.py -q`. Native X11 — отдельно с RITM_UI_PLATFORM=xcb. Standalone/Windows требуют отдельной проверки.

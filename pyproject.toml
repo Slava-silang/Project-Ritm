@@ -38,6 +38,12 @@ packages = ["src/ritm"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "assets/pets" = "ritm/assets/pets"
+"assets/ritm-red-dragon/manifest.json" = "ritm/assets/ritm-red-dragon/manifest.json"
+"assets/ritm-red-dragon/frames" = "ritm/assets/ritm-red-dragon/frames"
+"assets/ritm-kitten/manifest.json" = "ritm/assets/ritm-kitten/manifest.json"
+"assets/ritm-kitten/frames" = "ritm/assets/ritm-kitten/frames"
+"assets/ritm-jack-russell/manifest.json" = "ritm/assets/ritm-jack-russell/manifest.json"
+"assets/ritm-jack-russell/frames" = "ritm/assets/ritm-jack-russell/frames"
 "assets/garden/plants-v1/manifest.json" = "ritm/assets/garden/plants-v1/manifest.json"
 "assets/garden/plants-v1/sprites" = "ritm/assets/garden/plants-v1/sprites"
 "assets/garden/environment-v1/manifest.json" = "ritm/assets/garden/environment-v1/manifest.json"

@@ -1,5 +1,20 @@
 # Проверка «Ритма»
 
+## T30p1 — ошибка metadata pycparser
+
+Настоящий Nuitka --standalone --generate-c-only на минимальном main с
+--include-distribution-metadata=pycparser воспроизводит пользовательский FATAL:
+"without including related package pycparser" (/tmp/ritm-metadata-red.log).
+Первый запуск диагностики остановился на PATH patchelf, второй — на недоступном
+cache; с venv PATH и /tmp cache воспроизведена именно исходная ошибка.
+Regression test проверяет реально созданный prepared spec: до правки 1 failed,
+после весь tests/test_release_inputs.py: 34 passed (2,94 с). Ruff/format passed.
+Полный dependency inventory сохранён; explicit compiler metadata только для SDK.
+Новый prepare/deploy dry-run и isolated smoke passed. Настоящий Nuitka с
+copilot+SDK metadata завершил --generate-c-only, exit 0,
+/tmp/ritm-metadata-green.log. Это анализ и генерация C, не готовый бинарный файл.
+Полная компиляция и переносимость не заявлены.
+
 ## T30p — подготовка компиляции, 29 ноября 2026
 
 `.venv/bin/pytest tests/test_release_inputs.py -q`: 33 passed (0,47 с).
@@ -1826,3 +1841,21 @@ SQLite v13/v6, зависимости и личные данные не меня
 Финальный повтор после stop provenance: 599 passed (20,59 с),
 /tmp/ritm-offline-stop-final2.log. Дополнительно проверен remote current впереди
 локального stopped slot без потери выбранного target/remaining facts.
+
+## T29a — предоставленные PNG-компаньоны, 29 ноября 2026
+
+- Финальный targeted: `UV_CACHE_DIR=/tmp/ritm-uv-cache uv run --locked --no-sync pytest tests/test_companion_animation.py tests/test_companion.py tests/test_companion_reactions.py tests/test_companion_shutdown.py -q` — 31 passed (40,52 с), /tmp/ritm-animation-focused.log. Linux offscreen/software, временные профили. Проверены тайминги/все PNG/три пакета/переходы/статичные позы, реальная смена кадров QML, reduce_motion, перезапуск/скрытие/выключение/drag/focus/reactions/shutdown.
+- Expanded с test_pomodoro.py — 44 passed/1 failed (47,23 с), /tmp/ritm-animation-tests-final.log. Сбой `pomodoroPane.width() > window.width() - 100` воспроизведён с исходными platform/companion.py, storage/companion.py и CompanionWindow.qml из HEAD в /tmp/ritm-animation-baseline (5,01 с), /tmp/ritm-animation-baseline-pomodoro-final.log. Это отдельная существующая проблема layout. Первое baseline-воспроизведение остановилось раньше из-за отсутствия JPG в временной копии; после корректной установки исходных JPG получен именно тот же layout failure.
+- Первый набор: 30 passed/1 failed — старый GUI assert требовал белого JPG-фона. Обновлён под прозрачную маску и happy-клип; финальный набор выше успешен. Снимок /tmp/pytest-of-slava/pytest-40/test_reactions_gui_and_fullscr0/pet-happy.png осмотрен.
+- Ruff check/format шести Python, pyside6-qmllint CompanionWindow.qml и git diff --check passed. Wheel собран через cached hatchling (обычный uv build завершился DNS-ошибкой PyPI). Все 250 manifest/PNG побайтно сверены с wheel; все кадры декодированы Qt из извлечённого установленного пакета вне репозитория. Preview/HTML в wheel отсутствуют.
+- Native X11/ручные системные клики, Windows/Wayland/standalone/полный pytest не выполнялись. Проверки маски offscreen подтверждают геометрию QRegion, а не пропуск кликов оконным менеджером. БД/зависимости/личные данные не менялись.
+
+## T29b — облачко реплик над персонажем, 29 ноября 2026
+
+`UV_CACHE_DIR=/tmp/ritm-uv-cache uv run --locked --no-sync pytest tests/test_companion.py tests/test_companion_reactions.py tests/test_companion_animation.py tests/test_companion_shutdown.py -q` — 31 passed (40,55 с), /tmp/ritm-speech-tests.log. Linux offscreen/software, временные профили. GUI дополнен проверками видимости облачка только при реплике, совпадения текста, расположения над PNG и удаления области кликов при истечении; drag/menu/restart проверяются с новыми координатами. Снимок /tmp/pytest-of-slava/pytest-49/test_reactions_gui_and_fullscr0/pet-happy.png осмотрен: реплика над персонажем, названия состояния нет. Ruff check/format трёх Python, qmllint CompanionWindow.qml и diff --check passed. Native X11/Windows/Wayland/ручная системная проверка кликов/полный pytest не выполнялись. Существующие незавершённые изменения updater не редактировались.
+
+## T29c — вертикальная привязка кадров, 29 ноября 2026
+
+Измерение исходных PNG (QImage alpha>128) выявило общий сдвиг 8 px вверх у dragon focus_loop 030–034, dragon/dog idle_2 002, при неизменном холсте 512×512 и DPR=1. Регрессия `test_grounded_frames_keep_anchor` до компенсации: 1 failed (0,26 с), 0 вместо 8 px. После исправления worker считает компенсацию наземных циклов; GUI принудительно проигрывает реальные кадры 001/030/035 и проверяет положение лап через фактический image.y и положение окна. Первая GUI-попытка была некорректна: reduce_motion=True оставлял статичный кадр; после исправления сценария весь набор зелёный.
+
+`UV_CACHE_DIR=/tmp/ritm-uv-cache uv run --locked --no-sync pytest tests/test_companion.py tests/test_companion_reactions.py tests/test_companion_animation.py tests/test_companion_shutdown.py -q` — 32 passed (41,04 с), /tmp/ritm-anchor-final.log. Ruff check/format трёх Python, qmllint CompanionWindow.qml и diff --check passed. Временные профили, offscreen/software; XOpenDisplay(:0) недоступен. Native X11/Windows/Wayland/ручное подтверждение исправления на пользовательском desktop/полный pytest не проверены. PNG и настройки не переписаны.

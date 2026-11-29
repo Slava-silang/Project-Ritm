@@ -76,3 +76,13 @@ def pet_asset(pet):
         if package.is_file()
         else Path(__file__).resolve().parents[3] / "assets" / "pets" / f"{pet}.jpg"
     )
+
+
+ANIMATION_PACKS = {"dragon": "ritm-red-dragon", "cat": "ritm-kitten", "dog": "ritm-jack-russell"}
+
+
+def animation_assets(pet):
+    """Путь одинаков для исходников и установленного wheel."""
+    folder = ANIMATION_PACKS[pet]
+    package = Path(__file__).resolve().parents[1] / "assets" / folder
+    return package if package.is_dir() else Path(__file__).resolve().parents[3] / "assets" / folder

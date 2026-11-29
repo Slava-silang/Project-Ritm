@@ -311,3 +311,19 @@ def test_build_pipeline_uses_checked_inputs_and_keeps_old_release(tmp_path, monk
     else:
         assert len(calls) == (0 if mode == "prepare" else 1)
         assert not list((root / "dist").glob("*.tar.gz"))
+
+
+def test_prepared_metadata_does_not_force_unused_build_dependencies(tmp_path):
+    """Nuitka rejects pycparser metadata when only compiled CFFI is reachable."""
+    import shlex
+
+    root = SCRIPTS.parent
+    prepared = inputs.prepare(root, tmp_path / "prepared")
+    config = configparser.ConfigParser()
+    config.read(prepared / "pysidedeploy.spec")
+    flags = shlex.split(config["nuitka"]["extra_args"])
+    metadata = [flag for flag in flags if flag.startswith("--include-distribution-metadata=")]
+    assert metadata == ["--include-distribution-metadata=github-copilot-sdk"]
+    assert "--include-package=copilot" in flags
+    # The full dependency inventory still belongs in provenance, not compiler flags.
+    assert "pycparser" in inputs.verify(prepared)["dependencies"]

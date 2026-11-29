@@ -1,3 +1,24 @@
+# Исправление остановки компиляции — T30p1
+
+29 ноября 2026: пользователь запустил настоящую сборку; Nuitka остановился
+на metadata pycparser без включённого пакета. Это ошибка подготовки T30p,
+не проблема пользовательских данных. Минимальный настоящий Nuitka repro
+подтверждает тот же FATAL (/tmp/ritm-metadata-red.log); regression test
+на реально подготовленном spec сначала failed, затем прошёл.
+
+release_inputs.py теперь явно запрашивает metadata только github-copilot-sdk,
+чью версию проверяет приложение; пакет copilot включён явно. Полный dependency
+inventory/versions/licenses остаётся в inputs, принудительное включение всех
+транзитивных metadata удалено. 34 tests passed (2,94 с), Ruff/format passed.
+Новый набор: build/prepared/ritm-0.1.0-linux-x86_64-2afba679aa2d.
+Подготовка, isolated smoke и deploy dry-run прошли. Настоящий Nuitka
+с copilot+SDK metadata завершил --generate-c-only (exit 0),
+/tmp/ritm-metadata-green.log. Полная сборка ещё не завершена,
+T30/T30a/T31 не закрыты. Прежние immutable inputs не переписываются.
+Следующее действие: повторить `.venv/bin/python scripts/build_linux.py`
+без --prepared со старым набором. checkpoint: «fix: avoid unused distribution metadata in Nuitka».
+Параллельные исходники/графика компаньонов не изменялись и не коммитятся.
+
 # Текущее состояние — подготовка конечной компиляции T30p
 
 29 ноября 2026: подготовлены входные данные Linux desktop, без запуска Nuitka.
@@ -57,7 +78,36 @@ Checkpoint: локальный commit «test: verify desktop readiness before re
 затем T30a (установка поверх прежней с сохранением профиля), затем T31. Серверную
 часть не начинать; не объявлять T30/T30a/T31 выполненными по результату wheel.
 
-# Текущее состояние
+# Текущее состояние — вертикальный скачок компаньона T29c
+
+29 ноября 2026: выявлен сдвиг в исходных PNG, не изменение размера холста:
+у dragon focus_loop 030–034 и второго idle dragon/dog кадр 002 нижняя
+непрозрачная строка меняется 443→435→443. Все холсты 512×512, DPR=1.
+Компенсация в worker относительно manifest.anchor_px действует только на
+idle_1/idle_2/focus_loop при отклонении более 1 px. Исходники PNG не меняются,
+переходы/полёт happy и однопиксельные движения сохраняются. frameOffset
+применяется одинаково к QML image.y и QRegion, геометрия окна прежняя.
+
+Изменены platform/companion.py, CompanionWindow.qml, test_companion_animation.py,
+ui_reactions_scenario.py и SPEC/ARCHITECTURE/TASKS/STATUS/TESTING.
+Минимальная регрессия: до компенсации смещённый кадр получил 0 вместо 8 px
+(1 failed, 0,26 с); после исправления pure-проверки проходят. GUI напрямую
+проверяет worker→player→QML на кадрах 001/030/035: постоянное положение лап
+и окна. Первоначально проверка GUI ошибочно выполнялась с reduce_motion=True,
+после явного включения анимации повторена. Финальный companion-набор:
+32 passed (41,04 с), /tmp/ritm-anchor-final.log; подробности — TESTING T29c.
+Ruff check/format трёх Python, qmllint CompanionWindow.qml, diff --check passed.
+X11 display :0 недоступен (XOpenDisplay=None), native/Windows/Wayland/manual/
+полный pytest не выполнялись. Временные профили, без сети/личных данных.
+
+Изменения пока не закоммичены: .git доступен только для чтения (см. T29a).
+Ветка codex/calendar-events, HEAD 13b9809; изменения updater уже закоммичены
+отдельно, здесь не редактировались. Следующее действие после проверки: сохранить
+T29a–T29c при доступной записи .git; затем основная T41c5f. При сохранении жалобы
+проверить native X11 после восстановления доступа к display, прежде чем менять
+геометрию окна или оставшиеся исходные движения.
+
+# Текущее состояние — реплики над компаньоном T29b
 
 ## Проверка обновлений standalone desktop — T30b1 done
 
@@ -80,6 +130,61 @@ fake network, QML update dialog, task UI/start/exit regression. Ruff check/forma
 Checkpoint: локальный commit «feat: check desktop updates from GitHub Releases».
 Далее основной план T41c5f; упаковка/установка — T30/T30a/T30b отдельно.
 
+
+29 ноября 2026: по явному запросу пользователя убрана тестовая нижняя плашка
+и название состояния. Реплики появляются только во время сообщения в облачке
+над PNG, с указателем на персонажа. Верхние 100 px зарезервированы постоянно:
+появление текста не двигает персонажа/окно. Без текста верх исключён из маски;
+маска обновляется при изменении/истечении/отключении реплики даже в reduce_motion.
+Частота/время/содержание сообщений и настройки не менялись.
+
+Изменены CompanionWindow.qml, platform/companion.py, ui_companion_scenario.py,
+ui_reactions_scenario.py и SPEC/TASKS/STATUS/TESTING. GUI проверяет видимость,
+положение и точный текст облачка, удаление его области из маски после истечения;
+координаты drag приведены к новому положению PNG. Снимок pet-happy.png
+из /tmp/pytest-of-slava/pytest-49/test_reactions_gui_and_fullscr0 осмотрен.
+Ruff check/format трёх Python, qmllint CompanionWindow.qml, diff --check passed.
+Targeted pytest: 31 passed (40,55 с), /tmp/ritm-speech-tests.log;
+подробности — T29b TESTING.md. Native X11/Windows/Wayland/
+ручная проверка системных кликов/полный pytest не выполнялись.
+
+Изменения не закоммичены: .git в текущей среде только для чтения (см. T29a).
+В дереве присутствуют также незавершённые изменения app.py/Main.qml/updates
+другой работы; они не редактировались и не включались в этот шаг.
+Следующее действие: зафиксировать отдельно T29a/T29b при доступной записи .git,
+затем продолжить основную T41c5f с учётом параллельных изменений обновлений.
+
+# Текущее состояние — PNG-компаньоны T29a
+
+29 ноября 2026: по запросу пользователя подключены предоставленные наборы
+ritm-red-dragon/ritm-kitten/ritm-jack-russell. Pure Animation читает тайминги,
+два ожидания/переходы, focus_start/loop/end и happy; пауза и reduce_motion
+используют static_frames. Happy сохраняет существующие 8 секунд реакции.
+Worker загружает кадры; frameImage/20-мс timer и маска текущего PNG не создают
+busy/записей. Перетаскивание не сбрасывается сменой кадра. PNG nearest-neighbor,
+при скрытии кадры не продвигаются. Старые JPG/настройки/БД сохранены.
+
+Изменены platform/storage companion, QML CompanionWindow, pyproject, два GUI
+сценария, docs; новые domain/companion_animation.py, test_companion_animation.py
+и runtime manifest/frames трёх наборов (250 файлов). Остальные пользовательские
+assets/theme_*, иконка, generated_images и preview-материалы не изменены.
+Финальный companion-набор: 31 passed (40,52 с), /tmp/ritm-animation-focused.log.
+Проверки/ограничения — новая запись T29a в TESTING.md. Wheel собран локальным
+cached hatchling после DNS-отказа обычного uv build; все 250 runtime-файлов
+побайтно проверены, Qt загрузил все кадры вне репозитория. Осмотрен offscreen
+снимок pet-happy.png. Ruff/format, qmllint, diff --check passed.
+Расширенный набор: 44 passed/1 failed (47,23 с); сбой ширины pomodoroPane
+воспроизводится на исходных platform/storage/QML компаньона из HEAD (5,01 с).
+Linux offscreen автоматизация не заменяет ручную проверку native X11-кликов;
+native/Windows/Wayland/standalone и полный pytest не проверялись.
+
+Изменения НЕ закоммичены: git add отклонён файловой системой — .git доступен
+только для чтения (index.lock). Исходная ветка codex/calendar-events,
+HEAD b804faa. Личные профили/сеть ИИ/аккаунты не использовались.
+Точное следующее действие: при доступной записи .git зафиксировать T29a вместе
+с runtime manifest/frames; затем продолжить основной T41c5f по прежнему плану.
+
+# Текущее состояние
 
 ## Третий блок T41c5e завершён
 
