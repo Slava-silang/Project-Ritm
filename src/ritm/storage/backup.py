@@ -15,6 +15,7 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 from ritm.domain.calendar import from_instant_us
 from ritm.domain.weights import initialize_weights
 from ritm.storage.attachments import managed_attachment_path
+from ritm.storage.calendar_archive import CALENDAR_ARCHIVE_OBJECTS
 from ritm.storage.codec import decode_task
 from ritm.storage.profile_backup import (
     GARDEN,
@@ -258,6 +259,8 @@ def _validate_database(path: Path) -> dict[UUID, str]:
     with TaskStore(Path(":memory:")) as reference, closing(_sqlite(path, "ro")) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
         expected = [tuple(row) for row in schema(reference._db)]
+        if version < 24:
+            expected = [row for row in expected if row[0] not in CALENDAR_ARCHIVE_OBJECTS]
         if version < 23:
             expected = [row for row in expected if row[0] not in INBOUND_OBJECTS]
         if version < 22:
@@ -303,7 +306,7 @@ def _validate_database(path: Path) -> dict[UUID, str]:
         if (
             db.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID
             or version
-            not in (9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, SCHEMA_VERSION)
+            not in (9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, SCHEMA_VERSION)
             or schema(db) != expected
             or db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
             or db.execute("PRAGMA foreign_key_check").fetchone() is not None

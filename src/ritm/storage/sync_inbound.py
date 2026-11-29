@@ -457,7 +457,8 @@ class SyncInboundMixin:
                                 record.block,
                                 task_id=inverse.get(record.block.task_id, record.block.task_id),
                             )
-                            self._write_work_block(block, before=self.get_work_block(block.id))
+                            self._write_work_block(block, before=self._stored_work_block(block.id))
+                            self._restore_work_block(block.id)
                         changed += 1
                 for d in plan.decisions:
                     if d.action == "archive" and d.key[0] == "task":

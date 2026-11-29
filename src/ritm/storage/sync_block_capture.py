@@ -60,7 +60,9 @@ class SyncBlockCaptureMixin:
             return
         # Do not use list_work_blocks: archived roots are deliberately hidden there.
         rows = self._db.execute(
-            "SELECT * FROM work_blocks WHERE task_id=? ORDER BY starts_us,id", (str(task.id),)
+            "SELECT b.* FROM work_blocks b LEFT JOIN work_block_archive a ON a.block_id=b.id "
+            "WHERE b.task_id=? AND a.block_id IS NULL ORDER BY b.starts_us,b.id",
+            (str(task.id),),
         ).fetchall()
         for row in rows:
             record = BlockRecord(block=self._read_work_block(row))

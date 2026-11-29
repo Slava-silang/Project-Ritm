@@ -17,6 +17,7 @@ from ritm.domain.sources import SourceLink, SourceRef
 from ritm.domain.tasks import Category, ChecklistItem, Subtask, Task
 from ritm.integrations.sync_codec import BlockRecord
 from ritm.storage.attachments import Attachment
+from ritm.storage.calendar_archive import CALENDAR_ARCHIVE_SCHEMA, CalendarArchiveMixin
 from ritm.storage.codec import decode_task, encode_task
 from ritm.storage.garden_source import GardenSourceMixin, create_source
 from ritm.storage.profile_guard import connect_profile
@@ -33,7 +34,7 @@ from ritm.storage.sync_snapshot import SNAPSHOT_SCHEMA, SyncSnapshotMixin
 from ritm.storage.sync_source import SyncSourceMixin
 
 APPLICATION_ID = 0x5249544D
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 24
 SOURCE_SCHEMA = (
     "CREATE TABLE source_links (key TEXT PRIMARY KEY NOT NULL, fingerprint TEXT NOT NULL, "
     "url TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('task','event')), "
@@ -199,6 +200,7 @@ ATTACHMENT_OWNER = """
 
 
 class TaskStore(
+    CalendarArchiveMixin,
     SyncInboundMixin,
     SyncPrepareLoopMixin,
     SyncSnapshotMixin,
@@ -288,6 +290,9 @@ class TaskStore(
                 if version < 23:
                     for statement in INBOUND_SCHEMA:
                         self._db.execute(statement)
+                if version < 24:
+                    for statement in CALENDAR_ARCHIVE_SCHEMA:
+                        self._db.execute(statement)
                 if version < 13:
                     create_source(self._db)
                 self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
@@ -329,6 +334,8 @@ class TaskStore(
             for statement in BLOCK_CAPTURE_SCHEMA:
                 self._db.execute(statement)
             for statement in INBOUND_SCHEMA:
+                self._db.execute(statement)
+            for statement in CALENDAR_ARCHIVE_SCHEMA:
                 self._db.execute(statement)
             create_source(self._db)
             self._db.execute(f"PRAGMA application_id={APPLICATION_ID}")
@@ -789,6 +796,7 @@ class TaskStore(
         if after is None:
             self._capture_task_delete(before)
             self._capture_task_blocks(before)
+            self._archive_linked_work_blocks(task_id, deleted_at)
             # Restoring a deleted current template must not revive its series membership.
             self._db.execute(
                 "DELETE FROM recurrence_occurrences WHERE task_id=? AND EXISTS "
@@ -950,6 +958,7 @@ class TaskStore(
                 restored, restore_root=current is None and entry["kind"] == 0, restore_event=True
             )
             if current is None and entry["kind"] == 0:
+                self._restore_linked_work_blocks(restored.id)
                 self._capture_task_blocks(restored, restored=True)
             self._db.execute("DELETE FROM trash WHERE id=?", (str(identifier),))
             return restored
@@ -965,7 +974,7 @@ class TaskStore(
         end = instant_us(window_end) if window_end is not None else None
         if start is not None and end is not None and end <= start:
             raise ValueError("Конец периода должен быть позже начала")
-        conditions = ["(b.task_id IS NULL OR n.kind=0)"]
+        conditions = ["(b.task_id IS NULL OR n.kind=0)", "a.block_id IS NULL"]
         parameters = []
         if task_id is not None:
             conditions.append("b.task_id=?")
@@ -977,7 +986,8 @@ class TaskStore(
             conditions.append("b.starts_us<?")
             parameters.append(end)
         rows = self._db.execute(
-            "SELECT b.* FROM work_blocks b LEFT JOIN nodes n ON n.id=b.task_id WHERE "
+            "SELECT b.* FROM work_blocks b LEFT JOIN nodes n ON n.id=b.task_id "
+            "LEFT JOIN work_block_archive a ON a.block_id=b.id WHERE "
             + " AND ".join(conditions)
             + " ORDER BY b.starts_us,b.id",
             parameters,
@@ -997,7 +1007,8 @@ class TaskStore(
     def get_work_block(self, identifier: UUID) -> WorkBlock | None:
         row = self._db.execute(
             "SELECT b.* FROM work_blocks b LEFT JOIN nodes n ON n.id=b.task_id "
-            "WHERE b.id=? AND (b.task_id IS NULL OR n.kind=0)",
+            "LEFT JOIN work_block_archive a ON a.block_id=b.id "
+            "WHERE b.id=? AND (b.task_id IS NULL OR n.kind=0) AND a.block_id IS NULL",
             (str(identifier),),
         ).fetchone()
         return self._read_work_block(row) if row is not None else None

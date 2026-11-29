@@ -1,5 +1,9 @@
 # Архитектурная основа
 
+## Локальный календарный архив
+
+TaskStore включает CalendarArchiveMixin, tasks schema v24. work_block_archive — пользовательское состояние видимости с причиной root/block; staged backup удаляет только remote stamps. Incoming guarded restore использует физическую строку, избегая duplicate ID. Контракт и граница интеграции: SYNC_CALENDAR_ARCHIVE.md.
+
 ## Incoming ordinary trash lifecycle
 
 sqlite._archive_node теперь общий owning path для manual/incoming transactions. Incoming сохраняет topmost pruned branches перед final tree и root deletion в прежней локальной trash, не чистит files/identity/calendar rows. Restore-event intermediate writes не дают garden awards. Delete/restore nodes требуют новый epoch относительно applied+own effects. Linked calendar source gates и оставшиеся role/reward paths — SYNC_INCOMING_TRASH.md. Schema v23/garden v7 прежние.

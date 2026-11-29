@@ -1,5 +1,39 @@
 # Текущее состояние
 
+## Локальный календарный архив: основание для incoming deletes
+
+29 ноября, T41c5e in_progress. Tasks schema v24, Garden v7, зависимости прежние.
+CalendarArchiveMixin хранит отдельную отметку root/block, исходные интервалы
+сохраняются. Local root delete/restore атомарно скрывает/возвращает только
+свои блоки; самостоятельный архив не возвращается вместе с задачей. Backup
+сохраняет видимость/причину/дату, strips remote stamps только в копии. v23
+migration/backup поддержаны. Guarded incoming restore обновляет физическую
+строку вместо duplicate INSERT. SYNC_CALENDAR_ARCHIVE.md.
+
+Проверки: focused 80 passed/1 deselected (11,78 с),
+/tmp/ritm-calendar-archive-focused-final.log. Linux offscreen calendar/backup
+GUI 2 passed (16,30 с), /tmp/ritm-calendar-archive-gui.log.
+Expanded 1076 passed/11 deselected (103,68 с),
+/tmp/ritm-calendar-archive-expanded.log.
+Ruff check/format 10 Python и git diff --check passed.
+Windows/native/manual/full app suite не проверены. Только temporary profiles,
+без сети/аккаунтов/личного профиля. Auth plan не менялся.
+
+Изменены storage/calendar_archive, sqlite/backup/sync capture/inbound/sanitizer,
+migration fixtures, новые tests/test_calendar_archive и два sync test файла;
+ARCHITECTURE/DEVELOPMENT/TESTING/TASKS и этот статус. Пользовательские assets и
+generated_images не тронуты. Checkpoint: локальный commit «feat: persist local calendar archive visibility»
+(этот статус включён в него).
+
+Точное следующее действие: подключить incoming block user_deleted resolver
+к архиву с причинностью root/block, bootstrap protection скрытых записей,
+проверками epoch/rollback/replay. Приём отдельных incoming deletions пока
+по-прежнему guarded; этот шаг — хранение, а не завершённый calendar merge.
+Затем regular/history/orphan captions/completion ledger/capture-base proof и
+initial conflict choices. Третий блок НЕ завершён; runtime/сервер не начинать.
+
+# Текущее состояние
+
 ## Входящие удаления ordinary задач и веток
 
 29 ноября, T41c5e in_progress. ArchiveNode owner выделен в transaction-private

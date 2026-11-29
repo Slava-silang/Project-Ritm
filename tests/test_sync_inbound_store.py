@@ -234,7 +234,9 @@ def test_migration_v22_and_backup_strip_applied_only_in_copy(tmp_path):
     with TaskStore(path) as store:
         assert store.read_sync_applied_snapshot() is not None
     with sqlite3.connect(path) as db:
-        db.execute("DROP TABLE sync_applied_snapshot")
+        from migration_support import drop_later_task_tables
+
+        drop_later_task_tables(db, 22)
         db.execute("PRAGMA user_version=22")
     with TaskStore(path) as store:
         assert store._db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION

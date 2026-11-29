@@ -1,5 +1,16 @@
 # Проверка «Ритма»
 
+## Local calendar archive storage — schema v24
+
+Focused 80 passed/1 deselected (11,78 с), /tmp/ritm-calendar-archive-focused-final.log:
+restart/backup visibility, remote stamps stripping only in copy, independent
+archive vs root restore, stale epoch, rollback explicit restore, v23 migration;
+existing incoming trash/restore/block capture regressions. Linux offscreen
+calendar/backup GUI 2 passed (16,30 с), /tmp/ritm-calendar-archive-gui.log.
+Expanded 1076 passed/11 deselected (103,68 с),
+/tmp/ritm-calendar-archive-expanded.log. Ruff check/format 10 Python и diff passed. Windows/native/manual/full app
+suite не проверены. Отдельный incoming delete resolver ещё не подключён.
+
 ## Incoming ordinary trash
 
 Focused 60 passed/2 deselected (7,15 с), /tmp/ritm-incoming-trash-final-proof.log. Root/subtask/item archives, local restore/files, replay, SQL rollback/second-branch failure, mapped owner, own-effect epoch, stale node restore, phantom garden completion и calendar cascade/restore guards. Expanded 1071 passed/11 deselected (98,22 с), /tmp/ritm-incoming-trash-verified.log. GUI offscreen 3 passed (22,21 с), native X11 2 passed (15,05 с); логи /tmp/ritm-incoming-trash-gui.log и /tmp/ritm-incoming-trash-native.log. Ruff check/format 6 Python и diff passed. v6/v7/v8 synthetic fixtures исправлены; Windows/manual/full app suite не проверены.
