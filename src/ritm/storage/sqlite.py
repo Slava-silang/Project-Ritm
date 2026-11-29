@@ -1104,6 +1104,20 @@ class TaskStore(
             self._write_work_block(block, before=current)
             return self._block_context(block)
 
+    def delete_calendar_event(self, expected: WorkBlock) -> None:
+        """Delete only an unchanged standalone event, atomically with local capture."""
+        with self._db:
+            self._db.execute("BEGIN IMMEDIATE")
+            current = self.get_work_block(expected.id)
+            if current is None:
+                raise KeyError(expected.id)
+            if current != expected:
+                raise ValueError("Событие уже изменилось. Обновите календарь и повторите действие")
+            if current.task_id is not None:
+                raise ValueError("Удалять здесь можно только самостоятельное событие")
+            self._capture_block_change(BlockRecord(block=current), None, kind="delete")
+            self._db.execute("DELETE FROM work_blocks WHERE id=?", (str(current.id),))
+
     def work_block_context(
         self, identifier: UUID
     ) -> tuple[Task | None, WorkBlock, tuple[WorkBlock, ...]]:

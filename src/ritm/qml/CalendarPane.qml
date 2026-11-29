@@ -100,8 +100,10 @@ ColumnLayout {
                 pane.finishDrag(false);
         }
         function onActionSucceeded(action: string) {
-            if (action === "block_create" || action === "block_change")
+            if (action === "block_create" || action === "block_change" || action === "event_delete")
                 blockEditor.close();
+            if (action === "event_delete")
+                deleteEventDialog.close();
         }
     }
     component EventButton: Button {
@@ -463,6 +465,53 @@ ColumnLayout {
         }
     }
     UiDialog {
+        id: deleteEventDialog
+        objectName: "deleteEventDialog"
+        property var entry: null
+        title: qsTr("Удалить событие?")
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(pane.appearance.dp(440), parent ? parent.width - 32 : 440)
+        modal: true
+        closePolicy: pane.backend.busy ? Popup.NoAutoClose : Popup.CloseOnEscape
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Событие «%1» будет удалено без восстановления.").arg(deleteEventDialog.entry ? deleteEventDialog.entry.eventTitle : "")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: pane.appearance.colors.text
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: !!pane.backend.error
+                text: pane.backend.error
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: pane.appearance.colors.warning
+            }
+        }
+        footer: UiFooter {
+            UiButton {
+                objectName: "cancelDeleteEventButton"
+                text: qsTr("Отмена")
+                enabled: !pane.backend.busy
+                onClicked: deleteEventDialog.close()
+            }
+            UiButton {
+                objectName: "confirmDeleteEventButton"
+                text: qsTr("Удалить")
+                enabled: !pane.backend.busy && !!deleteEventDialog.entry
+                onClicked: pane.backend.deleteEvent({
+                    id: deleteEventDialog.entry.id,
+                    expectedStart: deleteEventDialog.entry.startsAt,
+                    expectedEnd: deleteEventDialog.entry.endsAt,
+                    expectedTitle: deleteEventDialog.entry.eventTitle
+                })
+            }
+        }
+    }
+    UiDialog {
         id: blockEditor
         objectName: "blockEditor"
         property var entry: null
@@ -582,6 +631,16 @@ ColumnLayout {
             }
         }
         footer: UiFooter {
+            UiButton {
+                objectName: "deleteEventButton"
+                text: qsTr("Удалить событие")
+                visible: !!blockEditor.entry && !!blockEditor.entry.isEvent
+                enabled: !pane.backend.busy
+                onClicked: {
+                    deleteEventDialog.entry = blockEditor.entry;
+                    deleteEventDialog.open();
+                }
+            }
             UiButton {
                 objectName: "cancelBlockButton"
                 text: qsTr("Отмена")

@@ -1,5 +1,18 @@
 # Проверка «Ритма»
 
+## T12b — удаление самостоятельных событий
+
+30 ноября: tests/test_calendar_events.py — 9 passed (14,42 с),
+/tmp/ritm-event-delete-tests.log. Сценарий реального QML: месячный календарь,
+ночное событие, отмена, SQL-trigger failure с сохранением формы/записи,
+повторное подтверждение, отсутствие всех частей в неделе/месяце и restart.
+Storage: запрет удаления task block, устаревший expected, rollback при ошибке,
+сохранность соседнего события/задачи/рабочего блока, повторное открытие базы.
+Calendar blocks/drag/UI + sync block capture/prepare: 72 passed (26,71 с),
+/tmp/ritm-event-delete-regression.log. Ruff check/format, qmllint CalendarPane,
+diff --check passed. Временные профили, Linux offscreen/software.
+Native UI/Windows/готовая сборка/полный pytest не проверялись этим шагом.
+
 ## T30p1 — ошибка metadata pycparser
 
 Настоящий Nuitka --standalone --generate-c-only на минимальном main с

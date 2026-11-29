@@ -947,6 +947,10 @@ class TaskController(QObject):
     def changeBlock(self, fields):
         self._submit("block_change", dict(fields))
 
+    @Slot("QVariantMap")
+    def deleteEvent(self, fields):
+        self._submit("event_delete", dict(fields))
+
     @Property("QVariantList", notify=listChanged)
     def tasks(self):
         return self._visible
@@ -1397,6 +1401,20 @@ class TaskController(QObject):
                         store.change_focus(command, self._clock(), expected, recovered_end=end)
                     else:
                         store.change_focus(command, self._clock(), expected)
+                elif action == "event_delete":
+                    expected = store.get_work_block(UUID(data["id"]))
+                    if expected is None:
+                        raise KeyError(data["id"])
+                    if (
+                        expected.starts_at.isoformat() != data["expectedStart"]
+                        or expected.ends_at.isoformat() != data["expectedEnd"]
+                        or expected.title != data["expectedTitle"]
+                    ):
+                        raise ValueError(
+                            "Событие уже изменилось. Обновите календарь и повторите действие"
+                        )
+                    CalendarService(store).delete_event(expected)
+                    notice = "Событие удалено"
                 elif action in ("block_create", "block_change"):
                     expected = None
                     if action == "block_change":

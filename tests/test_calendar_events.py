@@ -218,3 +218,38 @@ def test_event_gui_without_tasks_and_restart(tmp_path):
     assert '"reopened": true' in again.stdout
     for warning in ("TypeError", "ReferenceError", "Binding loop", "failed to load"):
         assert warning not in result.stderr + again.stderr, result.stderr + again.stderr
+
+
+def test_delete_event_is_atomic_guarded_and_preserves_neighbors(tmp_path):
+    path = tmp_path / "events.sqlite3"
+    original = replace(event(), starts_at=START.replace(hour=23), ends_at=START + timedelta(days=1))
+    neighbor = event("Прогулка")
+    task = Task(title="Не удалять")
+    work = WorkBlock(task_id=task.id, starts_at=START, ends_at=START + timedelta(hours=1))
+    with TaskStore(path) as store:
+        TaskService(store).create_task(task)
+        service = CalendarService(store)
+        for block in (original, neighbor, work):
+            service.create_block(block)
+        with pytest.raises(ValueError):
+            service.delete_event(work)
+        changed = replace(original, title="Новое название")
+        service.update_block(changed, expected=original)
+        with pytest.raises(ValueError):
+            service.delete_event(original)
+        store._db.execute(
+            "CREATE TRIGGER fail_event_delete BEFORE DELETE ON work_blocks "
+            "BEGIN SELECT RAISE(ABORT, 'test failure'); END"
+        )
+        with pytest.raises(sqlite3.Error):
+            service.delete_event(changed)
+        assert store.get_work_block(original.id) == changed
+        store._db.execute("DROP TRIGGER fail_event_delete")
+        service.delete_event(changed)
+        with pytest.raises(KeyError):
+            service.delete_event(changed)
+    with TaskStore(path) as store:
+        assert store.get_work_block(original.id) is None
+        assert store.get_work_block(neighbor.id) == neighbor
+        assert store.get_work_block(work.id) == work
+        assert store.get_task(task.id) == task
