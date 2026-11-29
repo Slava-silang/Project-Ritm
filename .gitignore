@@ -64,3 +64,6 @@ gmail-tokens*.json
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Independent desktop source export (publish from its own repository)
+/Ritm-desktop/
