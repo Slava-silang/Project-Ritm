@@ -1,5 +1,15 @@
 # Архитектурная основа
 
+## T30p — изолированные входные данные компилятора
+
+scripts/release_inputs.py создаёт content-addressed snapshot по
+packaging/desktop-inputs.json: точный код/QML, manifest-referenced ресурсы,
+зависимости/лицензионные notices и Copilot executable. Личные профили/сервер/тесты
+не являются runtime inputs. build_linux.py проверяет целостность и окружение,
+компилирует отдельную рабочую копию и проверяет состав output; прежний dist
+не заменяется. check_prepared.py проверяет Qt-ресурсы и запуск с временным профилем.
+Подробности и границы проверок — packaging/README.md; standalone ещё не собран.
+
 ## Desktop release discovery — T30b1
 
 ui/updates.py: isolated async QNetworkAccessManager, fixed public latest endpoint,

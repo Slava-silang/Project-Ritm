@@ -1,3 +1,31 @@
+# Текущее состояние — подготовка конечной компиляции T30p
+
+29 ноября 2026: подготовлены входные данные Linux desktop, без запуска Nuitka.
+Готовый набор: build/prepared/ritm-0.1.0-linux-x86_64-3780ba214b85 (551 файл).
+Явный allowlist кода/34 QML/изображений; manifest-only сад/три PNG-компаньона,
+Copilot CLI 0.1.32, metadata/tzdata/SecretService/Qt Network и доступные notices.
+inputs.json фиксирует SHA-256, размеры, права, Python/зависимости/tools/Git dirty.
+Набор включает текущие незакоммиченные T29a–T29c по содержимому; их исходники
+и графика не входят в commit подготовки и не изменялись этим шагом.
+
+33 packaging tests passed (0,47 с), Ruff passed. Изолированный запуск из набора,
+декодирование Qt всех 359 изображений/98 garden sprites/трёх animation manifests
+и pyside6-deploy dry-run прошли. В smoke остаются предупреждения необязательных
+QML Connections; exit 0, входные файлы не изменены. GCC/readelf/patchelf,
+Python.h, qmlimportscanner доступны; Python 3.12.3, glibc 2.39.
+Это НЕ проверка переносимости на более старый Linux.
+
+T30 in_progress; T30p done. Реальная компиляция/чистый Linux/T30a/T31/Windows
+не выполнены. Лицензия приложения и отсутствующие тексты third-party licenses
+требуют отдельного решения перед публикацией; ничего не опубликовано.
+Изменены scripts/build_linux.py, release_inputs.py, check_prepared.py,
+packaging/README.md, desktop-inputs.json, pysidedeploy.spec, release tests и docs.
+Checkpoint: локальный commit «build: freeze verified desktop compilation inputs».
+Точное следующее действие:
+`.venv/bin/python scripts/build_linux.py --prepared build/prepared/ritm-0.1.0-linux-x86_64-3780ba214b85`
+После компиляции проверить итоговый standalone на чистом Linux, затем T30a/T31.
+Инструкция и ограничения: packaging/README.md. Старый dist не перезаписывается.
+
 # Текущее состояние — готовность desktop перед T31
 
 29 ноября 2026: запрос проверить самостоятельную версию без собственного сервера.

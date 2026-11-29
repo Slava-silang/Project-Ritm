@@ -1,5 +1,16 @@
 # Окружение, запуск и выпуск
 
+## Подготовка финальной компиляции — T30p
+
+Актуальный путь сборки описан в ../packaging/README.md. Сначала
+`.venv/bin/python scripts/build_linux.py --prepare-only`, затем
+`check_prepared.py build/prepared/ИМЯ` и `build_linux.py --prepared ... --dry-run`.
+Без --dry-run запускается настоящая компиляция. Нужны Linux/Python 3.12,
+зафиксированное окружение packaging + copilot, GCC/headers/readelf/patchelf.
+Пути старой T02-поставки ниже исторические; новая поставка получает version/arch/hash.
+Не считать prepare/dry-run/запуск source проверкой готового бинарного файла.
+При добавлении Python/QML обновить packaging/desktop-inputs.json явно.
+
 ## Публикация standalone обновлений через GitHub
 
 T30b1: source __version__ → stable vX.Y.Z release в Slava-silang/Ritm-Decktop.

@@ -1,5 +1,20 @@
 # Проверка «Ритма»
 
+## T30p — подготовка компиляции, 29 ноября 2026
+
+`.venv/bin/pytest tests/test_release_inputs.py -q`: 33 passed (0,47 с).
+Проверены allowlist/manifest paths/symlinks, новые модули без регистрации,
+хеши/лишние/пропущенные файлы/права, дрейф окружения, forbidden runtime payload,
+сохранность старой поставки, mocked compile/dry-run/prepare/failure branches.
+Ruff четырёх Python passed. Реальный prepare создал 551 файл;
+check_prepared.py: Qt декодировал 359 изображений, 98 garden sprites,
+три animation manifests и smoke с temporary profile вне checkout passed.
+pyside6-deploy --dry-run сформировал команду Nuitka для всех 34 QML, exit 0.
+Логи: /tmp/ritm-prepared-check.log, /tmp/ritm-compile-dryrun.log.
+Некритичные Connections warnings smoke сохранены в логе. Реальный compiler/output,
+чистый Linux/установка/Windows/сеть/аккаунты не проверялись этим шагом.
+Полный pytest не повторялся: runtime source этим шагом не менялся.
+
 ## Проверка готовности desktop перед T31 — 29 ноября
 
 Первичный full: 1789 passed / 27 failed (992,29 с),
