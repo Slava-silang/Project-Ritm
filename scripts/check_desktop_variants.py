@@ -1,0 +1,72 @@
+"""Check shared desktop inputs without overwriting deliberate storage differences."""
+
+import argparse
+import json
+from pathlib import Path
+
+from release_inputs import selected_files
+
+STORAGE_VARIANTS = {
+    "src/ritm/storage/sqlite.py",
+    "src/ritm/storage/recurrence.py",
+    "src/ritm/storage/backup.py",
+    "src/ritm/storage/calendar_archive.py",
+}
+BUILD_SHARED = {
+    "pyproject.toml",
+    "uv.lock",
+    "pysidedeploy.spec",
+    ".python-version",
+    ".gitattributes",
+    "scripts/build_linux.py",
+    "scripts/release_inputs.py",
+    "scripts/check_prepared.py",
+}
+
+
+def runtime(root):
+    config = json.loads((root / "packaging/desktop-inputs.json").read_text())
+    return {
+        path.relative_to(root).as_posix(): path for path in selected_files(root, config).values()
+    }
+
+
+def check(root):
+    full = root / "Ritm-desktop-server"
+    offline = root / "Ritm-desktop"
+    original, connected, standalone = runtime(root), runtime(full), runtime(offline)
+    errors = []
+    if original.keys() != connected.keys():
+        errors.append("Полный desktop не совпадает с исходным runtime allowlist")
+    for name in original.keys() & connected.keys():
+        if original[name].read_bytes() != connected[name].read_bytes():
+            errors.append(f"Общий исходник не перенесён в полный desktop: {name}")
+    for name in connected.keys() - standalone.keys():
+        if not Path(name).name.startswith(("sync_", "_sync_")):
+            errors.append(f"Общий файл отсутствует в автономном desktop: {name}")
+    if standalone.keys() - connected.keys() != {"src/ritm/storage/database_compat.py"}:
+        errors.append("Неожиданное отличие состава автономного desktop")
+    for name in (connected.keys() & standalone.keys()) - STORAGE_VARIANTS:
+        if connected[name].read_bytes() != standalone[name].read_bytes():
+            errors.append(f"Расхождение общих desktop-файлов: {name}")
+    for name in BUILD_SHARED:
+        if (full / name).read_bytes() != (offline / name).read_bytes():
+            errors.append(f"Расхождение общей конфигурации сборки: {name}")
+    if errors:
+        raise ValueError("\n".join(errors))
+    return len(connected), len(standalone)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    args = parser.parse_args()
+    try:
+        full, offline = check(args.root.resolve())
+    except (ValueError, OSError) as error:
+        raise SystemExit(str(error)) from error
+    print(f"Desktop variants checked: {full} full / {offline} offline runtime inputs")
+
+
+if __name__ == "__main__":
+    main()

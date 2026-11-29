@@ -1,5 +1,14 @@
 # Окружение, запуск и выпуск
 
+## Сборка двух desktop-вариантов
+
+Перед завершением общей правки выполнить scripts/check_desktop_variants.py
+и проверки затронутого поведения в обеих версиях. Правила — PROJECT_LAYOUT.md.
+Собирать, находясь в нужной папке: Ritm-desktop или Ritm-desktop-server;
+в обеих `uv sync --locked --group packaging --extra copilot`, затем
+`.venv/bin/python scripts/build_linux.py`. Серверная папка пока не запускается:
+backend ещё не реализован. Общие tests/docs остаются снаружи комплектов.
+
 ## Основная папка автономной сборки
 
 С 30 ноября собирать offline desktop из Ritm-desktop, а не из общего корня:

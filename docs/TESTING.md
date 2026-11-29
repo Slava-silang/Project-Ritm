@@ -1,5 +1,15 @@
 # Проверка «Ритма»
 
+## Контроль двух desktop-комплектов
+
+scripts/check_desktop_variants.py прошёл: 514 full / 487 offline runtime inputs.
+tests/test_desktop_variants.py: 2 passed (0,44 с), в том числе обнаружение
+забытого общего исправления и разрешённого отличия storage adapter.
+Ruff check/format guard/test passed. Полный desktop source совпадает с корневым
+runtime; поведение приложения этим переносом не менялось. Full prepare создал
+551 файл, isolated Qt/resources/smoke passed; binary не компилировался.
+Сервер/Windows/native UI не проверены; backend пока отсутствует.
+
 ## T30s — автономный исходный комплект
 
 Результаты и границы: DESKTOP_SOURCE_AUDIT.md. Проверки запускались с

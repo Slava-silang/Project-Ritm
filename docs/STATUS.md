@@ -1,3 +1,27 @@
+# Три комплекта и общие исправления — T30v
+
+30 ноября: пользователь уточнил, что правки не ограничиваются Ritm-desktop.
+Общие изменения делать в корневых исходниках и ОБОИХ desktop-папках;
+sync-only — в корне/Ritm-desktop-server, сервер — в Ritm-server. Это отменяет
+предыдущее правило «править только автономную копию». PROJECT_LAYOUT.md
+описывает исключения storage adapters и правила проверки каждого варианта.
+
+Ritm-desktop-server создан из полного runtime allowlist (514 входных файлов),
+без tests/docs/профилей/серверов/готовых build. Техническое окружение взято из
+проверенного автономного комплекта (явный packaging, lock без dev tools).
+Ritm-desktop не менялся. Ritm-server содержит README/.gitignore, реализации
+backend пока нет; будущие исходники исключены из общего публичного Git,
+планируется отдельный закрытый репозиторий. Никакие рабочие данные не копировались.
+
+Добавлен scripts/check_desktop_variants.py: проверяет root↔full и shared
+full↔offline, отличия 4 storage adapters разрешены явно. 2 tests passed (0,44 с),
+Ruff/format/diff passed. Full prepare: 551 файл; Qt 359 images/98 sprites/
+3 animations и isolated smoke passed. Временные build/cache удалены из комплекта.
+Реальный binary/сервер/Windows/native UI этим шагом не проверялись.
+Checkpoint: «build: organize offline full desktop and server workspaces».
+Следующее действие: продолжить T30/T30a (установка/ярлык/обновление),
+общие изменения распространять в оба desktop и root; guard перед сохранением.
+
 # Автономный релизный проект — T30s завершён
 
 30 ноября: по прямому запросу пользователя Ritm-desktop теперь основной

@@ -64,3 +64,8 @@ gmail-tokens*.json
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Private server implementation belongs to a separate repository.
+/Ritm-server/*
+!/Ritm-server/README.md
+!/Ritm-server/.gitignore
