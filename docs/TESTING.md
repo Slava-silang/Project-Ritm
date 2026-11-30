@@ -1990,3 +1990,18 @@ focus/garden/theme/backup + persisted SQLite passed; production не измен�
 0 кандидатов. pip-audit 2.10.1: 26 distributions, 0 alerts/0 skipped;
 нативные Qt advisories и сторонние лицензии остаются отдельно. Подробности,
 системные требования, измерения и ограничения — LINUX_BUILD_REPORT.md.
+
+
+## Пересозданный автономный комплект — T30v1
+
+30 ноября: `Ritm-Decktop` вместо `Ritm-desktop`, отдельный Git. Проверены
+`test_desktop_variants.py`, `test_release_inputs.py`, `test_install_linux.py`:
+55 passed. Guard принимает переоформленный JSON, отклоняет изменение Python
+и содержимого манифеста; также проверяет общую `packaging/LINUX.md`.
+Реальный guard: 512 full / 485 offline runtime inputs.
+Prepare-only создал `51b240fc5bd1`, 526 файлов; assets/pets/*.jpg отсутствуют,
+README_BUILD побайтово совпадает с packaging/LINUX.md. Qt декодировал 356
+изображений, сад и 3 анимации; isolated smoke/inputs unchanged и deploy dry-run
+passed. Ruff/format/diff passed. Полная новая компиляция, обновление готового
+архива и Windows-запуск этим шагом не выполнялись. Общий helper выбирает
+WINDOWS.md на win32, LINUX.md на остальных поддерживаемых платформах.

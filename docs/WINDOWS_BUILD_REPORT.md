@@ -2,7 +2,7 @@
 
 ## Сборка
 
-Автономный `Ritm-desktop` 0.1.0 подготовлен в ветке `codex/calendar-events`
+Автономный `Ritm-Decktop` 0.1.0 подготовлен в ветке `codex/calendar-events`
 на основе `4bf36dd`. Изменения упаковки зафиксированы в `b6e2611`.
 Инструменты — Python 3.12.16, uv 0.13.7, Nuitka 4.2.2, MinGW64 GCC 15.2.0,
 Inno Setup 6.7.4. Стенд — Windows 11 Pro 26H2 x64, сборка 26300.9974.
@@ -14,10 +14,10 @@ Inno Setup 6.7.4. Стенд — Windows 11 Pro 26H2 x64, сборка 26300.997
 
 Пути от корня workspace:
 
-- `Ritm-desktop/dist/ritm-0.1.0-windows-x64-e19b5cff60c7/ritm.exe`
-- `Ritm-desktop/dist/ritm-0.1.0-windows-x64-e19b5cff60c7-setup.exe`
-- `Ritm-desktop/dist/ritm-0.1.0-windows-x64-e19b5cff60c7.zip`
-- `Ritm-desktop/dist/ritm-0.1.0-windows-x64-e19b5cff60c7-with-profile-cleanup.zip`
+- `Ritm-Decktop/dist/ritm-0.1.0-windows-x64-e19b5cff60c7/ritm.exe`
+- `Ritm-Decktop/dist/ritm-0.1.0-windows-x64-e19b5cff60c7-setup.exe`
+- `Ritm-Decktop/dist/ritm-0.1.0-windows-x64-e19b5cff60c7.zip`
+- `Ritm-Decktop/dist/ritm-0.1.0-windows-x64-e19b5cff60c7-with-profile-cleanup.zip`
 
 Рядом с архивами и установщиком есть файлы `.sha256`. В standalone-папке
 `bundle-manifest.json` хранит SHA-256 каждого файла поставки, а
@@ -121,9 +121,9 @@ Inno Setup 6.7.4. Стенд — Windows 11 Pro 26H2 x64, сборка 26300.997
 ## Установка и обновление
 
 Команды сборки, порядок установки, расположение профиля и условия повторной
-установки описаны в [инструкции Windows](../Ritm-desktop/packaging/WINDOWS.md).
+установки описаны в [инструкции Windows](../Ritm-Decktop/packaging/WINDOWS.md).
 Перед заменой версии сделайте резервную копию в прежнем приложении. Переход
 между отличающимися сборками заблокирован, пока не проверены безопасная
 миграция и откат. Установщик предназначен для текущего пользователя.
 Для безвозвратного удаления профиля используйте отдельный скрипт из архива
-с очисткой. [Инструкция очистки](../Ritm-desktop/packaging/windows/PROFILE_CLEANUP.md)
+с очисткой. [Инструкция очистки](../Ritm-Decktop/packaging/windows/PROFILE_CLEANUP.md)

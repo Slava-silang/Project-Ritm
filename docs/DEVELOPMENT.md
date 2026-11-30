@@ -2,16 +2,16 @@
 
 ## Windows x64 для автономного desktop
 
-Сборка начинается в `Ritm-desktop`. Используйте PowerShell и отдельное
+Сборка начинается в `Ritm-Decktop`. Используйте PowerShell и отдельное
 окружение Python 3.12. Команды, состав поставки, путь профиля и порядок
-установки приведены в [инструкции Windows](../Ritm-desktop/packaging/WINDOWS.md).
+установки приведены в [инструкции Windows](../Ritm-Decktop/packaging/WINDOWS.md).
 
 ## Установка новых Linux-поставок
 
 Новая сборка содержит install_linux.py + install_launcher.py и schema metadata.
 Из bundle: `python3 install_linux.py`; из исходников: `python3 scripts/install_linux.py /путь/к/bundle`.
 Сначала штатно закрыть приложение. Если был --profile, указать тот же путь
-установщику при каждой установке/обновлении. Рецепт и ограничения — packaging/README
+установщику при каждой установке/обновлении. Рецепт и ограничения — packaging/LINUX.md
 каждого desktop. Установка только same-schema; миграционные обновления запрещены
 до T30a3. Старый bundle без schemas надо пересобрать. Installer Python3.9+;
 app запускается через menu/managed launcher без Python. User profile не копируется.
@@ -28,16 +28,16 @@ helper, не для запуска самого standalone. Это ещё не �
 
 Перед завершением общей правки выполнить scripts/check_desktop_variants.py
 и проверки затронутого поведения в обеих версиях. Правила — PROJECT_LAYOUT.md.
-Собирать, находясь в нужной папке: Ritm-desktop или Ritm-desktop-server;
+Собирать, находясь в нужной папке: Ritm-Decktop или Ritm-desktop-server;
 в обеих `uv sync --locked --group packaging --extra copilot`, затем
 `.venv/bin/python scripts/build_linux.py`. Серверная папка пока не запускается:
 backend ещё не реализован. Общие tests/docs остаются снаружи комплектов.
 
 ## Основная папка автономной сборки
 
-С 30 ноября собирать offline desktop из Ritm-desktop, а не из общего корня:
-`cd Ritm-desktop`, `uv sync --locked --group packaging --extra copilot`,
-`.venv/bin/python scripts/build_linux.py`. Инструкция: Ritm-desktop/packaging/README.md.
+С 30 ноября собирать offline desktop из Ritm-Decktop, а не из общего корня:
+`cd Ritm-Decktop`, `uv sync --locked --group packaging --extra copilot`,
+`.venv/bin/python scripts/build_linux.py`. Инструкция: Ritm-Decktop/packaging/LINUX.md.
 В ней нет tests/docs и средств серверной синхронизации. Выходные build/dist
 возникают только при сборке и не коммитятся. Проверки/отчёты хранить вне неё.
 Исходники этой папки теперь отслеживаются Git workspace; внутренний .git
@@ -45,7 +45,7 @@ backend ещё не реализован. Общие tests/docs остаются
 
 ## Подготовка финальной компиляции — T30p
 
-Актуальный путь сборки описан в ../packaging/README.md. Сначала
+Актуальный путь сборки описан в ../packaging/LINUX.md. Сначала
 `.venv/bin/python scripts/build_linux.py --prepare-only`, затем
 `check_prepared.py build/prepared/ИМЯ` и `build_linux.py --prepared ... --dry-run`.
 Без --dry-run запускается настоящая компиляция. Нужны Linux/Python 3.12,
@@ -719,7 +719,7 @@ SQLite v10 добавляет applied_proposals: ID черновика, хеш �
 
 ## T28 — окно компаньона и временные ассеты
 
-Картинки пользователя лежат в assets/pets: cat.jpg, dog.jpg и dragon.jpg. Оригиналы не изменены; при сборке wheel они включаются в ritm/assets/pets. Из исходников используется исходная папка, из установленного пакета — встроенные файлы. Финальные анимации/дизайн остаются будущей заменой; статичный JPG сохраняет свой белый фон. Фон самого окна и поля вокруг картинки прозрачны и пропускают клики. Для будущих прозрачных кадров предусмотрена маска по alpha, анимационный проигрыватель пока не добавлен.
+Компаньоны используют PNG-кадры и анимации из assets/ritm-red-dragon, assets/ritm-kitten и assets/ritm-jack-russell. Состав поставки определяется их manifest.json; статичный кадр также выбирается из манифеста.
 
 Запустите `uv run ritm`, откройте «Компаньон», включите показ, выберите вид/размер и примените. По умолчанию персонаж выключен. Левой кнопкой перетаскивайте картинку, правой открывайте меню. «Начать фокус выбранной задачи» включает существующий секундомер; активная сессия переключается между работой/паузой. Если задача не выбрана/завершена или требуется восстановление, открывается главное окно. Удаление задачи и расчёты времени сохраняют прежние правила.
 

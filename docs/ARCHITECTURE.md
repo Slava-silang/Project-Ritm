@@ -36,7 +36,7 @@ scripts/check_desktop_variants.py; каждый build имеет собстве�
 
 ## Автономный источник релиза с 30 ноября
 
-Ritm-desktop — отдельный основной проект desktop-сборки. Его storage/sqlite.py
+Ritm-Decktop — отдельный основной проект desktop-сборки. Его storage/sqlite.py
 содержит только CalendarArchiveMixin, RecurrenceMixin и GardenSourceMixin;
 Sync mixins/transport/queue/capture отсутствуют. storage/database_compat.py
 содержит исторический DDL для прежних профилей/backup, не сетевую логику.
@@ -51,7 +51,7 @@ packaging/desktop-inputs.json: точный код/QML, manifest-referenced ре
 не являются runtime inputs. build_linux.py проверяет целостность и окружение,
 компилирует отдельную рабочую копию и проверяет состав output; прежний dist
 не заменяется. check_prepared.py проверяет Qt-ресурсы и запуск с временным профилем.
-Подробности и границы проверок — packaging/README.md; standalone ещё не собран.
+Подробности и границы проверок — packaging/LINUX.md; standalone ещё не собран.
 
 ## Desktop release discovery — T30b1
 
