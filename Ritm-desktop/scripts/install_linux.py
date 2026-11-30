@@ -9,11 +9,16 @@ import re
 import shlex
 import shutil
 import sqlite3
+import sys
 import tempfile
 from contextlib import closing
 from pathlib import Path
 
-from install_launcher import atomic_write, exec_value, register, sync_directory
+# A delivered installer must not add __pycache__ before verifying its own bundle.
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
+from install_launcher import atomic_write, exec_value, register, sync_directory  # noqa: E402
 
 MARKER = b"Ritm local installation v1\n"
 

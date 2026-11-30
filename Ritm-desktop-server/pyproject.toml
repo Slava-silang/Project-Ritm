@@ -5,6 +5,8 @@ build-backend = "hatchling.build"
 [project]
 name = "project-ritm"
 dynamic = ["version"]
+license = "MIT"
+license-files = ["LICENSE"]
 description = "Личный планировщик задач и времени на PySide6 и QML"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

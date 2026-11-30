@@ -247,6 +247,7 @@ def prepare(root, parent, *, extra_files=None, extra_notices=None):
             "".join(f"{n}=={v}\n" for n, v in sorted(pins.items()))
         )
         copy_file(root / "packaging/README.md", stage / "README_BUILD.md")
+        copy_file(safe_file(root, "LICENSE"), stage / "LICENSE")
         (stage / "THIRD_PARTY/index.json").write_text(
             json.dumps(notices, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
@@ -312,10 +313,7 @@ def prepare(root, parent, *, extra_files=None, extra_notices=None):
             "revision": revision.stdout.strip() if revision.returncode == 0 else None,
             "worktree_dirty": bool(dirty.stdout),
             "license_review_required": missing,
-            "application_license_review_required": not any(
-                "/" not in name and name.upper().startswith(("LICENSE", "COPYING"))
-                for name in selected
-            ),
+            "application_license_review_required": False,
             "files": files,
         }
         raw = json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n"

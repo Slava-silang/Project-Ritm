@@ -1,6 +1,7 @@
 import hashlib
 import json
 from dataclasses import replace
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -249,7 +250,10 @@ def test_runtime_pack_damage_fails_instead_of_substituting_another_image(copied_
 def test_reference_layout_projects_all_plants_decor_and_mixed_terrain(sprites, tmp_path):
     # The visual reference stores map[x][y], while the domain stores terrain[y*10+x].
     reference = json.loads(
-        (garden_asset_root() / "environment-v1/review/scene-layout.json").read_text()
+        (
+            Path(__file__).resolve().parents[1]
+            / "assets/garden/environment-v1/review/scene-layout.json"
+        ).read_text()
     )
     items = []
     for entry in reference["items"]:

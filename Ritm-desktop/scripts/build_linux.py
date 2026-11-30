@@ -44,6 +44,8 @@ def finalize_payload(prepared, output):
         installer = prepared / "build-info/scripts" / name
         if installer.is_file():
             copy_file(installer, output / name)
+    if (prepared / "LICENSE").is_file():
+        copy_file(prepared / "LICENSE", output / "LICENSE")
     copy_file(prepared / "inputs.json", output / "build-inputs.json")
     required = {
         rel.removeprefix("src/"): data

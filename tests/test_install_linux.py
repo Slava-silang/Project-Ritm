@@ -251,3 +251,35 @@ def test_version_directory_cannot_redirect_outside_installation(tmp_path):
     with pytest.raises(ValueError, match="заменена ссылкой"):
         installer.install(source, data)
     assert (data / "ritm/program/current").resolve() == old
+
+
+def test_shipped_installer_cli_does_not_modify_verified_bundle(tmp_path, monkeypatch):
+    source = bundle(tmp_path / "Поставка с пробелами")
+    for name in ("install_linux.py", "install_launcher.py"):
+        (source / name).write_bytes((SCRIPTS / name).read_bytes())
+    (source / "bundle-manifest.json").write_text(
+        json.dumps(
+            {
+                p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in source.iterdir()
+                if p.name != "bundle-manifest.json"
+            }
+        )
+    )
+    data = tmp_path / "data"
+    user = profile(data)
+    before, delivered = contents(user), contents(source)
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
+    monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
+    monkeypatch.delenv("PYTHONPYCACHEPREFIX", raising=False)
+    for _ in range(2):
+        result = subprocess.run(
+            [sys.executable, str(source / "install_linux.py")],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert contents(source) == delivered
+        assert contents(user) == before
