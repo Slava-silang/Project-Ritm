@@ -32,6 +32,7 @@ def save_focus_settings(profile: Path, pause_on_system: bool) -> bool:
             stream.write(json.dumps({"pause_on_system": pause_on_system}).encode())
             stream.flush()
             os.fsync(stream.fileno())
+            stream.close()
             os.replace(temporary, profile / "focus-settings.json")
         finally:
             temporary.unlink(missing_ok=True)

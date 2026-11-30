@@ -69,7 +69,7 @@ try:
             item.window(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point
         )
         gui.wait_for(
-            lambda: picker.property("selectedFile").toLocalFile() == str(source), "selection"
+            lambda: Path(picker.property("selectedFile").toLocalFile()) == source, "selection"
         )
         picker.accept()
         gui.idle()

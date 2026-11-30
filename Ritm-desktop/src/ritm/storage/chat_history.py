@@ -71,6 +71,7 @@ class ChatHistory:
                 stream.write(raw)
                 stream.flush()
                 os.fsync(stream.fileno())
+                stream.close()
                 os.replace(temporary, self.path)
             finally:
                 temporary.unlink(missing_ok=True)

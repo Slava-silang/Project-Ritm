@@ -77,6 +77,7 @@ def _write_profile_text(path: Path, content: str):
             stream.write(content.encode())
             stream.flush()
             os.fsync(stream.fileno())
+            stream.close()
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)

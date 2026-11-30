@@ -65,6 +65,10 @@ def main() -> int:
 
         return worker_main(args.extract_text)
 
+    if sys.platform == "win32":
+        from ritm.platform.windows_runtime import register_process
+
+        register_process()
     QQuickStyle.setStyle("Basic")
     app = QApplication(sys.argv[:1])
     app.setOrganizationName("ProjectRitm")
@@ -79,6 +83,10 @@ def main() -> int:
         icon = QIcon(str(Path(data_home) / "icons/hicolor/scalable/apps/org.projectritm.Ritm.svg"))
     app.setWindowIcon(icon)
     app.setApplicationVersion(__version__)
+    if sys.platform == "win32":
+        icon = Path(__file__).resolve().parent / "assets" / "ritm.ico"
+        if icon.is_file():
+            app.setWindowIcon(QIcon(str(icon)))
 
     temporary = (
         TemporaryDirectory(prefix="ritm-smoke-") if args.smoke_test and not args.profile else None
@@ -98,6 +106,20 @@ def main() -> int:
     if not lock.tryLock(0):
         print("Профиль «Ритма» уже открыт или недоступен для записи.", file=sys.stderr)
         return 1
+    if sys.platform == "win32" and "__compiled__" in globals():
+        from ritm.platform.windows_runtime import check_profile_schema
+
+        try:
+            check_profile_schema(profile)
+        except (OSError, ValueError) as error:
+            lock.unlock()
+            if args.smoke_test:
+                print(error, file=sys.stderr)
+            else:
+                from PySide6.QtWidgets import QMessageBox
+
+                QMessageBox.critical(None, "Ритм", str(error))
+            return 3
     controller = TaskController(profile, automatic_backup=not args.smoke_test)
     previous = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
     for sig in previous:

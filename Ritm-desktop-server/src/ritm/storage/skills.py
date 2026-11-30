@@ -75,6 +75,7 @@ def save_skill(profile: Path, skill: Skill, *, expected: Skill | None):
             stream.write(raw)
             stream.flush()
             os.fsync(stream.fileno())
+            stream.close()
             os.replace(temporary, profile / "skills.json")
         finally:
             temporary.unlink(missing_ok=True)

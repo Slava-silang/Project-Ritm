@@ -33,6 +33,15 @@ def runtime(root):
     }
 
 
+def same_source(first, second):
+    if first.suffix in {".py", ".qml", ".json", ".lock", ".spec", ".toml"} or first.name in {
+        ".python-version",
+        ".gitattributes",
+    }:
+        return first.read_text(encoding="utf-8") == second.read_text(encoding="utf-8")
+    return first.read_bytes() == second.read_bytes()
+
+
 def check(root):
     full = root / "Ritm-desktop-server"
     offline = root / "Ritm-desktop"
@@ -41,7 +50,7 @@ def check(root):
     if original.keys() != connected.keys():
         errors.append("Полный desktop не совпадает с исходным runtime allowlist")
     for name in original.keys() & connected.keys():
-        if original[name].read_bytes() != connected[name].read_bytes():
+        if not same_source(original[name], connected[name]):
             errors.append(f"Общий исходник не перенесён в полный desktop: {name}")
     for name in connected.keys() - standalone.keys():
         if not Path(name).name.startswith(("sync_", "_sync_")):
@@ -53,10 +62,10 @@ def check(root):
     if "src/ritm/storage/database_compat.py" not in extras or extras - allowed:
         errors.append("Неожиданное отличие состава автономного desktop")
     for name in (connected.keys() & standalone.keys()) - STORAGE_VARIANTS:
-        if connected[name].read_bytes() != standalone[name].read_bytes():
+        if not same_source(connected[name], standalone[name]):
             errors.append(f"Расхождение общих desktop-файлов: {name}")
     for name in BUILD_SHARED:
-        if (full / name).read_bytes() != (offline / name).read_bytes():
+        if not same_source(full / name, offline / name):
             errors.append(f"Расхождение общей конфигурации сборки: {name}")
     configs = []
     for folder in (full, offline):

@@ -56,6 +56,7 @@
     "src/ritm/platform/garden_assets.py",
     "src/ritm/platform/gmail_credentials.py",
     "src/ritm/platform/power.py",
+    "src/ritm/platform/windows_runtime.py",
     "src/ritm/storage/__init__.py",
     "src/ritm/storage/appearance.py",
     "src/ritm/storage/attachments.py",

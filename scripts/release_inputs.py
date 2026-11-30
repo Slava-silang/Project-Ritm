@@ -57,7 +57,7 @@ def safe_file(root, relative):
 
 
 def source_version(root):
-    tree = ast.parse((root / "src/ritm/__init__.py").read_text())
+    tree = ast.parse((root / "src/ritm/__init__.py").read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
             isinstance(t, ast.Name) and t.id == "__version__" for t in node.targets
@@ -97,7 +97,7 @@ def selected_files(root, spec):
         selected["src/ritm/" + rel] = safe_file(root, rel)
     for rel in spec["asset_manifests"]:
         path = safe_file(root, rel)
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
         selected["src/ritm/" + rel] = path
         if "clips" in data:
             files = {f["file"] for clip in data["clips"].values() for f in clip["frames"]}
@@ -115,9 +115,9 @@ def selected_files(root, spec):
 
 
 def runtime_dependencies(root, copilot_version):
-    project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     requirements = list(project["dependencies"]) + project["optional-dependencies"]["copilot"]
-    lock = tomllib.loads((root / "uv.lock").read_text())
+    lock = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))
     versions = {}
     for package in lock["package"]:
         if "version" not in package:
@@ -156,7 +156,7 @@ def copy_file(source, destination):
 def schema_versions(root):
     result = {}
     for key, name in (("tasks", "sqlite"), ("garden", "garden")):
-        module = ast.parse((root / f"src/ritm/storage/{name}.py").read_text())
+        module = ast.parse((root / f"src/ritm/storage/{name}.py").read_text(encoding="utf-8"))
         versions = [
             ast.literal_eval(node.value)
             for node in module.body
@@ -169,11 +169,13 @@ def schema_versions(root):
     return result
 
 
-def prepare(root, parent):
+def prepare(root, parent, *, extra_files=None, extra_notices=None):
     root, parent = Path(root).resolve(), Path(parent).resolve()
     parent.mkdir(parents=True, exist_ok=True)
-    spec = json.loads((root / "packaging/desktop-inputs.json").read_text())
+    spec = json.loads((root / "packaging/desktop-inputs.json").read_text(encoding="utf-8"))
     selected = selected_files(root, spec)
+    for target, source in (extra_files or {}).items():
+        selected[target] = safe_file(root, source)
     dependencies = runtime_dependencies(root, spec["copilot_version"])
     version = source_version(root)
     with tempfile.TemporaryDirectory(prefix=".preparing-", dir=parent) as temporary:
@@ -191,13 +193,16 @@ def prepare(root, parent):
             "scripts/install_linux.py",
         ):
             copy_file(safe_file(root, rel), stage / "build-info" / rel)
+        for rel, source in (extra_notices or {}).items():
+            copy_file(source, stage / "THIRD_PARTY" / rel)
         notices, missing = {}, []
         for name, dist in sorted(dependencies.items()):
             licenses = []
             for item in dist.files or ():
                 parts = Path(str(item)).parts
-                if ".." in parts or not Path(str(item)).name.upper().startswith(
-                    ("LICENSE", "COPYING", "NOTICE", "AUTHORS")
+                if ".." in parts or not any(
+                    part.upper().startswith(("LICENSE", "COPYING", "NOTICE", "AUTHORS"))
+                    for part in parts
                 ):
                     continue
                 source = Path(dist.locate_file(item))
@@ -214,12 +219,22 @@ def prepare(root, parent):
                 "license": dist.metadata.get("License"),
                 "files": licenses,
             }
+        for rel in extra_notices or {}:
+            notices.setdefault(rel.split("/")[0], {"files": []})["files"].append(
+                "THIRD_PARTY/" + rel
+            )
         (stage / "THIRD_PARTY").mkdir(exist_ok=True)
         tools = {
             name: distribution(name).version
-            for name in ("Nuitka", "ordered-set", "zstandard", "patchelf", "packaging")
+            for name in (
+                "Nuitka",
+                "ordered-set",
+                "zstandard",
+                "packaging",
+                *(("patchelf",) if sys.platform == "linux" else ()),
+            )
         }
-        locked = tomllib.loads((root / "uv.lock").read_text())["package"]
+        locked = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))["package"]
         for name, value in tools.items():
             if not any(
                 canonicalize_name(p["name"]) == canonicalize_name(name)
@@ -233,7 +248,7 @@ def prepare(root, parent):
         )
         copy_file(root / "packaging/README.md", stage / "README_BUILD.md")
         (stage / "THIRD_PARTY/index.json").write_text(
-            json.dumps(notices, ensure_ascii=False, indent=2) + "\n"
+            json.dumps(notices, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         # SDK resolves the CLI relative to copilot/client.py, not through Nuitka data.
         cli_name = "copilot.exe" if sys.platform == "win32" else "copilot"
@@ -268,8 +283,9 @@ def prepare(root, parent):
         # include; requesting their metadata makes standalone analysis fail.
         args.append("--include-distribution-metadata=github-copilot-sdk")
         config["nuitka"]["extra_args"] = shlex.join(args)
-        with (stage / "pysidedeploy.spec").open("w") as output:
-            config.write(output)
+        if sys.platform == "linux":
+            with (stage / "pysidedeploy.spec").open("w", encoding="utf-8") as output:
+                config.write(output)
         revision = subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True
         )
@@ -296,16 +312,19 @@ def prepare(root, parent):
             "revision": revision.stdout.strip() if revision.returncode == 0 else None,
             "worktree_dirty": bool(dirty.stdout),
             "license_review_required": missing,
-            "application_license_review_required": True,
+            "application_license_review_required": not any(
+                "/" not in name and name.upper().startswith(("LICENSE", "COPYING"))
+                for name in selected
+            ),
             "files": files,
         }
         raw = json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
-        (stage / "inputs.json").write_text(raw)
+        (stage / "inputs.json").write_text(raw, encoding="utf-8", newline="\n")
         identity = hashlib.sha256(raw.encode()).hexdigest()
         destination = parent / f"ritm-{version}-{report['target']}-{identity[:12]}"
         if destination.exists():
             verify(destination)
-            if (destination / "inputs.json").read_text() != raw:
+            if (destination / "inputs.json").read_text(encoding="utf-8") != raw:
                 raise ValueError("Конфликт подготовленного набора")
         else:
             shutil.copytree(stage, destination)
@@ -315,7 +334,7 @@ def prepare(root, parent):
 
 def verify(folder):
     folder = Path(folder).resolve()
-    raw = (folder / "inputs.json").read_text()
+    raw = (folder / "inputs.json").read_text(encoding="utf-8")
     if not folder.name.endswith(hashlib.sha256(raw.encode()).hexdigest()[:12]):
         raise ValueError("Изменён манифест подготовленного набора")
     report = json.loads(raw)

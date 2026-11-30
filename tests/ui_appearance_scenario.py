@@ -81,11 +81,12 @@ def check_jungle(look):
     assert rain.property("origin") != origin
     look.setProperty("reduceMotion", True)
     assert not drop.isVisible() and not drops.property("running")
+    timer = gui.item("jungleFlightTimer")
+    timer.setProperty("flights", 0)
     look.setProperty("reduceMotion", False)
     frog = gui.item("jungleFrog")
     assert frog.isVisible() and frog.property("sourceSize").width() > 0
     assert gui.item("jungleLeafStem").isVisible()
-    timer = gui.item("jungleFlightTimer")
     insect = gui.item("jungleInsect")
     tongue = gui.item("jungleTongue")
     for butterfly in (False, True):

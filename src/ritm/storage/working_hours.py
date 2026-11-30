@@ -32,6 +32,7 @@ def save_hours(profile, value):
             stream.write(json.dumps(hours).encode())
             stream.flush()
             os.fsync(stream.fileno())
+            stream.close()
             os.replace(temporary, profile / "working-hours.json")
         finally:
             temporary.unlink(missing_ok=True)

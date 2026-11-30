@@ -63,6 +63,7 @@ def save_companion(profile, data):
             stream.write(json.dumps(data).encode())
             stream.flush()
             os.fsync(stream.fileno())
+            stream.close()
             os.replace(temporary, profile / "companion.json")
         finally:
             temporary.unlink(missing_ok=True)
