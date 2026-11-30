@@ -153,6 +153,22 @@ def copy_file(source, destination):
     shutil.copy2(source, destination)
 
 
+def schema_versions(root):
+    result = {}
+    for key, name in (("tasks", "sqlite"), ("garden", "garden")):
+        module = ast.parse((root / f"src/ritm/storage/{name}.py").read_text())
+        versions = [
+            ast.literal_eval(node.value)
+            for node in module.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "SCHEMA_VERSION" for t in node.targets)
+        ]
+        if len(versions) != 1 or type(versions[0]) is not int or versions[0] < 1:
+            raise ValueError("Не определена версия схемы базы")
+        result[key] = versions[0]
+    return result
+
+
 def prepare(root, parent):
     root, parent = Path(root).resolve(), Path(parent).resolve()
     parent.mkdir(parents=True, exist_ok=True)
@@ -172,6 +188,7 @@ def prepare(root, parent):
             "scripts/release_inputs.py",
             "scripts/check_prepared.py",
             "scripts/install_launcher.py",
+            "scripts/install_linux.py",
         ):
             copy_file(safe_file(root, rel), stage / "build-info" / rel)
         notices, missing = {}, []
@@ -271,6 +288,7 @@ def prepare(root, parent):
         report = {
             "format": 1,
             "version": version,
+            "schemas": schema_versions(root),
             "target": f"{sys.platform}-{platform.machine()}",
             "python": platform.python_version(),
             "tools": tools,

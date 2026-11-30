@@ -1,5 +1,15 @@
 # Окружение, запуск и выпуск
 
+## Установка новых Linux-поставок
+
+Новая сборка содержит install_linux.py + install_launcher.py и schema metadata.
+Из bundle: `python3 install_linux.py`; из исходников: `python3 scripts/install_linux.py /путь/к/bundle`.
+Сначала штатно закрыть приложение. Если был --profile, указать тот же путь
+установщику при каждой установке/обновлении. Рецепт и ограничения — packaging/README
+каждого desktop. Установка только same-schema; миграционные обновления запрещены
+до T30a3. Старый bundle без schemas надо пересобрать. Installer Python3.9+;
+app запускается через menu/managed launcher без Python. User profile не копируется.
+
 ## Ярлык готового приложения Linux
 
 Новый bundle содержит install_launcher.py. После размещения в постоянной

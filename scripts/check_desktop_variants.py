@@ -22,6 +22,7 @@ BUILD_SHARED = {
     "scripts/release_inputs.py",
     "scripts/check_prepared.py",
     "scripts/install_launcher.py",
+    "scripts/install_linux.py",
 }
 
 

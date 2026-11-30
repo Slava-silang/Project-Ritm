@@ -1,12 +1,25 @@
 # Архитектурная основа
 
+## Versioned Linux install — T30a2
+
+scripts/install_linux.py — stdlib локальный installer, без download/auto-run.
+Версии живут отдельно от профиля; verified staging → durable tree → atomic
+current symlink → register menu. Stable shell launcher resolves real directory
+before exec. Flock сериализует установки; ошибки активации восстанавливают
+прежний current. Старые payload dirs не удаляются. schemas извлекаются AST
+из storage/sqlite.py и garden.py, записываются в frozen report. Installer
+отказывает при необходимости миграции: backup/health rollback — T30a3.
+Профиль читается immutable/read-only без создания SHM, pending restore/WAL/
+profile lock блокируют обновление. Custom --profile закрепляется в launcher.
+Helper install_launcher.atomic_write поддерживает mode до rename и fsync dir.
+В output допускаются ровно install_linux.py/install_launcher.py, не app sources.
+
 ## Linux menu launcher
 
 scripts/install_launcher.py — stdlib helper вне runtime package: проверяет
 ritm.bin, атомарно записывает управляемые desktop entry/icon в XDG_DATA_HOME,
 восстанавливает прежние файлы при ошибке; профиль не открывает. Helper входит
-в frozen build-info и копируется в standalone рядом с ritm.bin. Единственное
-разрешённое .py в output — этот инструмент установки, не исходник приложения.
+в frozen build-info и копируется в standalone рядом с ritm.bin. Разрешённые .py в output — два stdlib install helpers, не исходники приложения.
 app.py задаёт desktop ID org.projectritm.Ritm и иконку из пользовательской темы;
 при пустой теме offscreen использует установленный SVG напрямую. Новый helper
 и общая точка входа одинаковы в обоих клиентах и корневых исходниках.

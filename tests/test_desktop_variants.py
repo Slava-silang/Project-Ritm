@@ -39,6 +39,7 @@ def test_shared_variant_guard(tmp_path, drift):
             "scripts/release_inputs.py",
             "scripts/check_prepared.py",
             "scripts/install_launcher.py",
+            "scripts/install_linux.py",
         ):
             p = folder / name
             p.parent.mkdir(parents=True, exist_ok=True)

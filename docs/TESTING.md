@@ -1,5 +1,25 @@
 # Проверка «Ритма»
 
+## T30a2 — транзакционная установка Linux
+
+57 passed (5,77 с): test_install_linux/install_launcher/desktop_variants/
+release_inputs, /tmp/ritm-install-release-check.log. Все payloads синтетические;
+профили как синтетические SQLite headers, так и настоящий TaskStore/GardenStore
+с задачей и материалом. Файлы профиля совпадают до/после побайтно.
+Проверены initial/retry/update, stable menu и реальный subprocess через launcher
+(исполняется тестовый shell, не новый Nuitka binary), сохранность старой версии,
+copy/registration/space/mode errors с рабочим прежним запуском, concurrent flock,
+profile opened during copy, повреждения/внешние ссылки/лишние файлы,
+попытка downgrade/миграции/чужой папки, explicit custom profile и запрет смены.
+AST schema metadata parser не исполняет module code, boolean schema запрещена.
+Ruff/format/diff и variants check passed. Prepare обоих (schemas 25/7, installer
+included), Qt/assets и source smoke passed; последние filesystem-only изменения
+installer покрыты targeted tests, не отдельной повторной компиляцией.
+
+Не проверены: настоящий новый binary N→N+1, чистый Linux, Windows/native UI,
+backup/миграции/health rollback, старый autostart, SIGKILL и физический power loss.
+Реальные пользовательские профили не открывались. Файлы checks вне source folders.
+
 ## T30a1 — Linux menu launcher и full PNG fallback
 
 40 tests passed (3,46 с), /tmp/ritm-launcher-acceptance.log: launcher + variants

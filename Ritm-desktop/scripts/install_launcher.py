@@ -25,15 +25,26 @@ def exec_value(path):
     return '"' + value.replace("\\", "\\\\") + '"'
 
 
-def atomic_write(path, content):
+def sync_directory(path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def atomic_write(path, content, *, mode=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         temporary = Path(stream.name)
         try:
             stream.write(content)
             stream.flush()
+            if mode is not None:
+                os.fchmod(stream.fileno(), mode)
             os.fsync(stream.fileno())
             os.replace(temporary, path)
+            sync_directory(path.parent)
         finally:
             temporary.unlink(missing_ok=True)
 
@@ -57,7 +68,7 @@ def register(bundle, data_home, *, remove=False):
         if previous_icon == ICON.encode():
             icon.unlink()
         return entry
-    executable = bundle.expanduser().resolve() / "ritm.bin"
+    executable = bundle.expanduser().absolute() / "ritm.bin"
     if not executable.is_file() or not os.access(executable, os.X_OK):
         raise ValueError("В папке нет исполняемого ritm.bin")
     if previous_icon is not None and previous_icon != ICON.encode():

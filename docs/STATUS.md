@@ -1,3 +1,45 @@
+# Выпуск — T30a2: установка и same-schema update
+
+30 ноября: install_linux.py копирует проверенную локальную поставку в
+$XDG_DATA_HOME/ritm/program/versions/<version-hash>, сохраняет старые версии,
+создаёт стабильный shell launcher и меню. До активации проверяет SHA-256/
+точный состав/архитектуру/версии схем, место, скопированный payload; staging
+на том же FS. Flock запрещает параллельные установки. Файлы/директории
+синхронизируются перед atomic current switch; ошибка регистрации возвращает
+прежнюю точку запуска. Новый код сам не выполняется. Launcher разрешает current
+в реальную version path до exec, чтобы не смешивать ресурсы версий.
+
+Профиль не переписывается: immutable read-only PRAGMA user_version, отказ при
+открытом Ритме/WAL/pending restore/несовпадающей схеме. Default профиль либо
+явный --profile; запуск закрепляет тот же путь, молчаливая смена запрещена.
+Схемы задач/сада добавлены в inputs.json через AST без импорта модулей.
+Оба stdlib install helpers доставляются в новый bundle и разрешены как .py
+исключения; исходники самого приложения остаются запрещены в standalone.
+Общие scripts/config перенесены в ОБА desktop; runtime-код не менялся.
+
+57 targeted tests passed (5,77 с), /tmp/ritm-install-release-check.log:
+initial/retry/N→N+1 synthetic payloads, настоящие временные tasks v25/garden v7/
+материалы, сохранность bytes, неизменный desktop entry, реальный exec immutable
+path; copy/activation/disk-space/permissions failures; запуск во время копирования;
+corruption/extra files/path escape/symlink, downgrade/schema mismatch,
+concurrent install и custom profile. Ruff/format/diff и variants guard passed.
+Prepare/metadata/helpers/Qt resources/isolated smoke обоих клиентов прошли;
+эти smoke выполнялись до завершающих stdlib-only изменений installer helper,
+runtime содержимое при этом не менялось. Source build/cache удалены.
+
+Это НЕ завершение T30a: миграции блокируются; backup перед ними, health check/
+откат после запуска, autostart перенаправление, реальная новая standalone
+N→N+1/чистая ОС/Windows ещё впереди (T30a3). SIGKILL/power-cut не тестировались;
+исключения и транзакционные ошибки проверены. Проверка SHA не подпись издателя.
+Старые сборки без schemas надо пересобрать. Для installer нужен Python3.9+,
+для запуска установленного приложения Python не нужен; системная совместимость
+ещё проверяется в T30.
+Реальные пользовательские каталоги/ярлыки/аккаунты не менялись. .gitignore
+пользователя и темы не входят в commit. Checkpoint:
+«feat: install verified Linux bundles with atomic version switching».
+Следующее действие — T30/T30a3: актуальный binary, миграционный backup/recovery,
+устойчивый автозапуск и полноценная приёмка обновления; затем R02/R03/R04/T31.
+
 # Выпуск — T30a1 завершён, полноценная установка впереди
 
 30 ноября: scripts/install_launcher.py регистрирует пользовательский ярлык

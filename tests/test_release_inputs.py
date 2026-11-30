@@ -255,6 +255,7 @@ def test_build_pipeline_uses_checked_inputs_and_keeps_old_release(tmp_path, monk
             "vendor/copilot/bin/copilot": b"cli",
             "THIRD_PARTY/LICENSE": b"license",
             "build-info/scripts/install_launcher.py": b"# launcher helper",
+            "build-info/scripts/install_linux.py": b"# installer helper",
             "pysidedeploy.spec": b"[app]\nproject_dir=.\n[qt]\n[nuitka]\n",
         },
     )
@@ -309,6 +310,7 @@ def test_build_pipeline_uses_checked_inputs_and_keeps_old_release(tmp_path, monk
         assert len(candidates) == 1
         assert (candidates[0] / "bundle-manifest.json").is_file()
         assert (candidates[0] / "install_launcher.py").read_bytes() == b"# launcher helper"
+        assert (candidates[0] / "install_linux.py").read_bytes() == b"# installer helper"
         assert len(list((root / "dist").glob("*.tar.gz.sha256"))) == 1
     else:
         assert len(calls) == (0 if mode == "prepare" else 1)
@@ -329,3 +331,14 @@ def test_prepared_metadata_does_not_force_unused_build_dependencies(tmp_path):
     assert "--include-package=copilot" in flags
     # The full dependency inventory still belongs in provenance, not compiler flags.
     assert "pycparser" in inputs.verify(prepared)["dependencies"]
+
+
+def test_schema_metadata_reads_constants_without_executing_modules(tmp_path):
+    folder = tmp_path / "src/ritm/storage"
+    folder.mkdir(parents=True)
+    (folder / "sqlite.py").write_text('SCHEMA_VERSION = 25\nraise RuntimeError("not executed")\n')
+    (folder / "garden.py").write_text("SCHEMA_VERSION = 7\n")
+    assert inputs.schema_versions(tmp_path) == {"tasks": 25, "garden": 7}
+    (folder / "garden.py").write_text("SCHEMA_VERSION = True\n")
+    with pytest.raises(ValueError):
+        inputs.schema_versions(tmp_path)
