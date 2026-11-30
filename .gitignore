@@ -69,3 +69,6 @@ Thumbs.db
 /Ritm-server/*
 !/Ritm-server/README.md
 !/Ritm-server/.gitignore
+
+# Standalone desktop is maintained in its own nested repository.
+/Ritm-Decktop/

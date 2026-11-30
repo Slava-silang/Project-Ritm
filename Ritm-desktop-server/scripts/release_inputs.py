@@ -246,7 +246,8 @@ def prepare(root, parent, *, extra_files=None, extra_notices=None):
         (stage / "build-info/requirements.txt").write_text(
             "".join(f"{n}=={v}\n" for n, v in sorted(pins.items()))
         )
-        copy_file(root / "packaging/README.md", stage / "README_BUILD.md")
+        instructions = "WINDOWS.md" if sys.platform == "win32" else "LINUX.md"
+        copy_file(safe_file(root, "packaging/" + instructions), stage / "README_BUILD.md")
         copy_file(safe_file(root, "LICENSE"), stage / "LICENSE")
         (stage / "THIRD_PARTY/index.json").write_text(
             json.dumps(notices, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
