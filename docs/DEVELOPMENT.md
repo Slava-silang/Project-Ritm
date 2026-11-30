@@ -1,5 +1,13 @@
 # Окружение, запуск и выпуск
 
+## Ярлык готового приложения Linux
+
+Новый bundle содержит install_launcher.py. После размещения в постоянной
+папке: `python3 install_launcher.py`; удалить только ярлык: добавить --remove.
+Из source до пересборки: `python3 scripts/install_launcher.py /путь/к/bundle`.
+Без sudo, без запуска бинарника и без чтения профиля. Python3 нужен для этого
+helper, не для запуска самого standalone. Это ещё не полный T30a installer.
+
 ## Сборка двух desktop-вариантов
 
 Перед завершением общей правки выполнить scripts/check_desktop_variants.py

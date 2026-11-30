@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QLockFile, QStandardPaths, QTimer, QUrl
+from PySide6.QtGui import QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication
@@ -69,6 +70,14 @@ def main() -> int:
     app.setOrganizationName("ProjectRitm")
     app.setApplicationName("Ritm")
     app.setApplicationDisplayName("Ритм")
+    app.setDesktopFileName("org.projectritm.Ritm")
+    icon = QIcon.fromTheme("org.projectritm.Ritm")
+    if icon.isNull() and sys.platform == "linux":
+        data_home = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.GenericDataLocation
+        )
+        icon = QIcon(str(Path(data_home) / "icons/hicolor/scalable/apps/org.projectritm.Ritm.svg"))
+    app.setWindowIcon(icon)
     app.setApplicationVersion(__version__)
 
     temporary = (

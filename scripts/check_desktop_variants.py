@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import tomllib
 from pathlib import Path
 
 from release_inputs import selected_files
@@ -13,7 +14,6 @@ STORAGE_VARIANTS = {
     "src/ritm/storage/calendar_archive.py",
 }
 BUILD_SHARED = {
-    "pyproject.toml",
     "uv.lock",
     "pysidedeploy.spec",
     ".python-version",
@@ -21,6 +21,7 @@ BUILD_SHARED = {
     "scripts/build_linux.py",
     "scripts/release_inputs.py",
     "scripts/check_prepared.py",
+    "scripts/install_launcher.py",
 }
 
 
@@ -44,7 +45,11 @@ def check(root):
     for name in connected.keys() - standalone.keys():
         if not Path(name).name.startswith(("sync_", "_sync_")):
             errors.append(f"Общий файл отсутствует в автономном desktop: {name}")
-    if standalone.keys() - connected.keys() != {"src/ritm/storage/database_compat.py"}:
+    extras = standalone.keys() - connected.keys()
+    allowed = {"src/ritm/storage/database_compat.py"} | {
+        f"assets/pets/{pet}.jpg" for pet in ("cat", "dog", "dragon")
+    }
+    if "src/ritm/storage/database_compat.py" not in extras or extras - allowed:
         errors.append("Неожиданное отличие состава автономного desktop")
     for name in (connected.keys() & standalone.keys()) - STORAGE_VARIANTS:
         if connected[name].read_bytes() != standalone[name].read_bytes():
@@ -52,6 +57,21 @@ def check(root):
     for name in BUILD_SHARED:
         if (full / name).read_bytes() != (offline / name).read_bytes():
             errors.append(f"Расхождение общей конфигурации сборки: {name}")
+    configs = []
+    for folder in (full, offline):
+        config = tomllib.loads((folder / "pyproject.toml").read_text())
+        includes = (
+            config.get("tool", {})
+            .get("hatch", {})
+            .get("build", {})
+            .get("targets", {})
+            .get("wheel", {})
+            .get("force-include", {})
+        )
+        includes.pop("assets/pets", None)
+        configs.append(config)
+    if configs[0] != configs[1]:
+        errors.append("Расхождение общей конфигурации pyproject.toml")
     if errors:
         raise ValueError("\n".join(errors))
     return len(connected), len(standalone)

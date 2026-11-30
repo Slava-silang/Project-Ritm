@@ -254,6 +254,7 @@ def test_build_pipeline_uses_checked_inputs_and_keeps_old_release(tmp_path, monk
             "src/ritm/qml/Main.qml": b"QML",
             "vendor/copilot/bin/copilot": b"cli",
             "THIRD_PARTY/LICENSE": b"license",
+            "build-info/scripts/install_launcher.py": b"# launcher helper",
             "pysidedeploy.spec": b"[app]\nproject_dir=.\n[qt]\n[nuitka]\n",
         },
     )
@@ -307,6 +308,7 @@ def test_build_pipeline_uses_checked_inputs_and_keeps_old_release(tmp_path, monk
         candidates = [p for p in (root / "dist").iterdir() if p.is_dir() and p != old]
         assert len(candidates) == 1
         assert (candidates[0] / "bundle-manifest.json").is_file()
+        assert (candidates[0] / "install_launcher.py").read_bytes() == b"# launcher helper"
         assert len(list((root / "dist").glob("*.tar.gz.sha256"))) == 1
     else:
         assert len(calls) == (0 if mode == "prepare" else 1)

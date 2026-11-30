@@ -166,11 +166,7 @@
     "src/ritm/qml/observatory/sky.jpg",
     "src/ritm/qml/observatory/visitor.png"
   ],
-  "pet_fallbacks": [
-    "assets/pets/cat.jpg",
-    "assets/pets/dog.jpg",
-    "assets/pets/dragon.jpg"
-  ],
+  "pet_fallbacks": [],
   "asset_manifests": [
     "assets/garden/plants-v1/manifest.json",
     "assets/garden/environment-v1/manifest.json",

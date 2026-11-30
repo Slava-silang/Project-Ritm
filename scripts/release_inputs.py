@@ -171,6 +171,7 @@ def prepare(root, parent):
             "scripts/build_linux.py",
             "scripts/release_inputs.py",
             "scripts/check_prepared.py",
+            "scripts/install_launcher.py",
         ):
             copy_file(safe_file(root, rel), stage / "build-info" / rel)
         notices, missing = {}, []

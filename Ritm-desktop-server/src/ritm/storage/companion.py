@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from ritm.domain.companion_animation import Animation
+
 PETS = {"dragon": "Китайский дракончик", "cat": "Котёнок", "dog": "Щенок"}
 SIZES = (160, 224, 288, 352)
 DEFAULT = {"enabled": False, "pet": "dragon", "size": 224, "x": None, "y": None, "muted": False}
@@ -71,11 +73,13 @@ def pet_asset(pet):
     if pet not in PETS:
         raise ValueError("Неизвестный персонаж")
     package = Path(__file__).resolve().parents[1] / "assets" / "pets" / f"{pet}.jpg"
-    return (
-        package
-        if package.is_file()
-        else Path(__file__).resolve().parents[3] / "assets" / "pets" / f"{pet}.jpg"
-    )
+    fallback = Path(__file__).resolve().parents[3] / "assets" / "pets" / f"{pet}.jpg"
+    for candidate in (package, fallback):
+        if candidate.is_file():
+            return candidate
+    root = animation_assets(pet)
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    return root / Animation(manifest).frame("idle", reduced=True)
 
 
 ANIMATION_PACKS = {"dragon": "ritm-red-dragon", "cat": "ritm-kitten", "dog": "ritm-jack-russell"}

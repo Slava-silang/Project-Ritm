@@ -1,5 +1,28 @@
 # Проверка «Ритма»
 
+## T30a1 — Linux menu launcher и full PNG fallback
+
+40 tests passed (3,46 с), /tmp/ritm-launcher-acceptance.log: launcher + variants
++ compiler inputs. Проверены quoted Exec, пробелы/кириллица, сохранность профиля,
+замена цели, удаление только ярлыка, чужие файлы и rollback при disk-full.
+Synthetic compile branch проверяет доставку install_launcher.py в bundle.
+Desktop-file-validate passed на реальном созданном временном entry.
+Actual app --smoke-test с временными XDG: desktopFileName, installed SVG icon
+и pixmap passed (/tmp/ritm-launcher-identity-final.log). Первая попытка выявила
+пустую тему offscreen; app теперь умеет прочитать установленный SVG напрямую.
+
+Full client companion/animation/desktop/guard: 19 passed (42,04 с),
+/tmp/ritm-launcher-full-ui.log. Offline companion/animation/desktop: 17 passed
+(40,64 с), /tmp/ritm-launcher-offline-ui.log. Эти прогоны выполнены до добавления
+прямого fallback icon path; финальный source smoke обоих клиентов прошёл после.
+По ответу пользователя из full исключены 3 JPG. Full wheel собран offline,
+assets/pets отсутствует, все три animation manifests присутствуют.
+Prepare обоих клиентов включает helper в frozen build-info; Qt/assets и isolated
+smoke обоих passed. Последующие build/cache удалены из source folders.
+Guard: 511 full / 487 offline; Ruff check/format и diff passed.
+Native панель/закрепление, новая Nuitka-сборка/чистый Linux/Windows и полный
+pytest не выполнялись. Реальные ярлыки/профили пользователя не менялись.
+
 ## Контроль двух desktop-комплектов
 
 scripts/check_desktop_variants.py прошёл: 514 full / 487 offline runtime inputs.

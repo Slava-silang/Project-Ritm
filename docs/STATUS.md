@@ -1,3 +1,37 @@
+# Выпуск — T30a1 завершён, полноценная установка впереди
+
+30 ноября: scripts/install_launcher.py регистрирует пользовательский ярлык
+Linux для выбранной готовой папки, иконку и desktop ID org.projectritm.Ritm.
+Повторная регистрация меняет цель, удаление сохраняет программу/профиль.
+Есть защита чужих файлов и откат записей при ошибке; права root не нужны.
+Это НЕ копирование программы/установщик пакетов и НЕ автоматическое обновление.
+Для регистрации нужен python3; готовый бинарник запускается независимо от него.
+Папку программы сначала разместить в постоянном месте. Команды в packaging/README.
+
+Helper сохраняется во frozen build-info и попадает в новый bundle; build проверяет
+его доставку. Он — единственный разрешённый Python helper в output, исходники
+самого приложения туда по-прежнему запрещены. app.py задаёт desktop ID/иконку,
+включая прямой fallback в XDG icons при пустой теме. Общие изменения перенесены
+в root и ОБА клиента, новые helper scripts также в обоих source folders.
+
+Пользователь подтвердил намеренное удаление JPG из полной версии. Убраны
+full/root build allowlist и full/root wheel mapping assets/pets; автономный
+комплект сохраняет JPEG. pet_asset умеет брать статичный PNG animation pack,
+если JPG отсутствует. Guard учитывает это разрешённое различие, остальные
+общие параметры pyproject сравниваются. Ничего удалённого не восстанавливалось.
+Пользовательские изменения .gitignore НЕ входят в этот commit.
+
+40 package/launcher/guard tests passed (3,46 с), 19 full UI/companion (42,04 с),
+17 offline UI/companion (40,64 с); validator/actual icon identity smoke passed.
+Full wheel без JPG/со всеми PNG packs; prepare+Qt/assets/isolated smoke обоих
+клиентов passed. Детали и порядок проверок TESTING T30a1. Ресурсы/исходники
+проверены; native pin/чистый Linux/Windows/новый Nuitka binary не заявлены.
+В source folders нет build/cache; helper есть в обоих. T30a in_progress.
+Checkpoint: «feat: add Linux menu launcher to desktop releases».
+Следующее действие: T30/T30a2 — настоящая установка/замена программы,
+проверка актуального standalone и N→N+1 с backup/блокировкой/ошибками/откатом.
+Готовность стабильного выпуска этим шагом не объявляется.
+
 # Три комплекта и общие исправления — T30v
 
 30 ноября: пользователь уточнил, что правки не ограничиваются Ritm-desktop.

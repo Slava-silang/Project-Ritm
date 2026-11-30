@@ -1,5 +1,18 @@
 # Архитектурная основа
 
+## Linux menu launcher
+
+scripts/install_launcher.py — stdlib helper вне runtime package: проверяет
+ritm.bin, атомарно записывает управляемые desktop entry/icon в XDG_DATA_HOME,
+восстанавливает прежние файлы при ошибке; профиль не открывает. Helper входит
+в frozen build-info и копируется в standalone рядом с ritm.bin. Единственное
+разрешённое .py в output — этот инструмент установки, не исходник приложения.
+app.py задаёт desktop ID org.projectritm.Ritm и иконку из пользовательской темы;
+при пустой теме offscreen использует установленный SVG напрямую. Новый helper
+и общая точка входа одинаковы в обоих клиентах и корневых исходниках.
+Exec escaping проверен по https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html
+и desktop-file-validate; native закрепление на панели ещё не проверено.
+
 ## Три комплекта и общие изменения
 
 Актуальное правило — PROJECT_LAYOUT.md: общие правки переносить в оба

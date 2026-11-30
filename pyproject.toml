@@ -37,7 +37,6 @@ packaging = [
 packages = ["src/ritm"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"assets/pets" = "ritm/assets/pets"
 "assets/ritm-red-dragon/manifest.json" = "ritm/assets/ritm-red-dragon/manifest.json"
 "assets/ritm-red-dragon/frames" = "ritm/assets/ritm-red-dragon/frames"
 "assets/ritm-kitten/manifest.json" = "ritm/assets/ritm-kitten/manifest.json"
