@@ -1,3 +1,21 @@
+# Регулярные задачи вверху — T12c
+
+30 ноября: по прямому запросу пользователя текущие незавершённые регулярные
+задачи идут в начале рабочего списка, группа «Регулярные», перед deadline
+группами. Completed остаются completed, future скрыты прежним хранилищем;
+поиск/категории/фильтр состояния работают как раньше. Обычные задачи сохраняют
+взаимный порядок. query_tasks принимает regular_ids, controller получает их из
+repeatDays текущих row views; новых полей БД/миграций/ресурсов нет.
+
+Изменены domain/task_list.py и ui/tasks.py в root, Ritm-desktop и
+Ritm-desktop-server; test_task_navigation.py и ui_recurrence_scenario.py,
+SPEC/TASKS/TESTING/STATUS. 28 tests passed (32,85 с) в полной реализации,
+включая capture=False/True GUI, rollover и restart. Offline: 27 passed/1 sync capture case deselected (23,32 с). Ruff/format/diff и variants guard passed.
+Временные профили, Linux offscreen; native UI/Windows/новый binary не проверены.
+Checkpoint: «fix: show active recurring tasks before deadline groups».
+Следующее действие после этой пользовательской правки — продолжить T30/T30a3
+(backup/миграции/откат/автозапуск и реальная сборка), не начинать сервер.
+
 # Выпуск — T30a2: установка и same-schema update
 
 30 ноября: install_linux.py копирует проверенную локальную поставку в

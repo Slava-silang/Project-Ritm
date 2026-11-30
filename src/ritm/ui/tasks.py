@@ -1006,6 +1006,7 @@ class TaskController(QObject):
             state=self._state,
             category_id=UUID(self._category) if self._category not in ("", "none") else None,
             uncategorized=self._category == "none",
+            regular_ids={UUID(row["id"]) for row in self._rows if row.get("repeatDays")},
         )
         by_id = {row["id"]: row for row in self._rows}
         visible = [

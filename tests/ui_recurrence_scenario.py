@@ -54,6 +54,8 @@ try:
         gui.click("saveTaskButton")
         assert not controller.error and len(controller.regularTasks) == 1
         task_id = controller.regularTasks[0]["id"]
+        assert controller.tasks[0]["id"] == task_id
+        assert controller.tasks[0]["group"] == "Регулярные"
         assert controller.detail["repeatDays"] == "3"
         assert controller.detail["deadline"] == ""
         controller.setCompleted(task_id, True)
@@ -63,6 +65,8 @@ try:
         gui.idle()
         assert len(controller._source) == 2
         assert controller.regularTasks[0]["id"] != task_id
+        assert controller.tasks[0]["id"] == controller.regularTasks[0]["id"]
+        assert controller.tasks[0]["group"] == "Регулярные"
         now[0] += timedelta(days=6)
         controller.reload()
         gui.idle()

@@ -1,5 +1,17 @@
 # Проверка «Ритма»
 
+## T12c — регулярные задачи первыми
+
+Полный source: test_task_navigation + test_recurrence — 28 passed (32,85 с),
+/tmp/ritm-regular-top-final.log. Автономный source через PYTHONPATH=Ritm-desktop/src:
+27 passed/1 sync capture case deselected (23,32 с), /tmp/ritm-regular-top-offline.log.
+Domain проверяет regular перед overdue, стабильность двух repeats, неизменный
+ordinary порядок, completed/search filters; прежние category queries проходят.
+Настоящий QML recurrence scenario проверяет controller group/id после создания
+и rollover; существующий restart проверен. Future/stop/restore сценарии прежние.
+Ruff check/format, variants guard и diff passed. Linux offscreen, временные
+профили. Native/Windows/новая Nuitka-поставка/полный pytest не выполнялись.
+
 ## T30a2 — транзакционная установка Linux
 
 57 passed (5,77 с): test_install_linux/install_launcher/desktop_variants/
