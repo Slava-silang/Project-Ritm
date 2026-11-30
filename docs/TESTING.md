@@ -1952,3 +1952,41 @@ SQLite v13/v6, зависимости и личные данные не меня
 Измерение исходных PNG (QImage alpha>128) выявило общий сдвиг 8 px вверх у dragon focus_loop 030–034, dragon/dog idle_2 002, при неизменном холсте 512×512 и DPR=1. Регрессия `test_grounded_frames_keep_anchor` до компенсации: 1 failed (0,26 с), 0 вместо 8 px. После исправления worker считает компенсацию наземных циклов; GUI принудительно проигрывает реальные кадры 001/030/035 и проверяет положение лап через фактический image.y и положение окна. Первая GUI-попытка была некорректна: reduce_motion=True оставлял статичный кадр; после исправления сценария весь набор зелёный.
 
 `UV_CACHE_DIR=/tmp/ritm-uv-cache uv run --locked --no-sync pytest tests/test_companion.py tests/test_companion_reactions.py tests/test_companion_animation.py tests/test_companion_shutdown.py -q` — 32 passed (41,04 с), /tmp/ritm-anchor-final.log. Ruff check/format трёх Python, qmllint CompanionWindow.qml и diff --check passed. Временные профили, offscreen/software; XOpenDisplay(:0) недоступен. Native X11/Windows/Wayland/ручное подтверждение исправления на пользовательском desktop/полный pytest не проверены. PNG и настройки не переписаны.
+
+## Linux release candidate — 30 ноября 2026
+
+Базовый revision `32c07dc`; автономные источники `Ritm-desktop/src`.
+Широкий набор (без sync/Windows/cloud lifecycle и capture=True GUI):
+979 passed, 1 failed, 7 deselected (982,42 с). Ошибка теста dev-эталона сада
+исправлена: тест читает `assets/garden/environment-v1/review/scene-layout.json`
+из checkout, не из runtime-комплекта; затем весь `test_garden_scene.py`
+18 passed (1,48 с). Runtime приложения этой правкой не менялся.
+`test_release_inputs.py` + `test_install_linux.py`: 51 passed (6,21 с).
+Native X11, offline: сценарии задач/повторов с restart, capture=False,
+2 passed (21,32 с). Профили временные, без реальных аккаунтов.
+
+Подготовленный набор `c760a2057919`: 529 файлов, schema tasks=25/garden=7,
+MIT включён. `check_prepared.py`: Qt декодировал 359 изображений, сад и три
+анимационных компаньона; изолированный smoke passed, inputs не изменены.
+Предупреждения null-сигналов в smoke относятся к отключённым помощникам.
+Guard вариантов: 512 full / 488 offline. Ruff и diff --check изменённых
+агентом файлов passed; чужой README с прежними пробелами не изменялся.
+
+Конечные результаты бинарного комплекта, установщика, архива, проверок
+секретов и ограничения публикации — в `LINUX_BUILD_REPORT.md`.
+
+Итог этого шага: исправлен обнаруженный на настоящем bundle запуск установщика
+(создание __pycache__ ломало inventory). Новый CLI-регрессионный тест сначала
+упал, после исправления packaging-набор: 52 passed (6,83 с). В итоговом наборе
+`a9629004aaf5` изменён только helper, все 490 runtime src/vendor inputs и hash
+Nuitka-бинарника совпадают с полной компиляцией `c760a2057919`.
+Установка/reinstall/custom Unicode profile, launcher, desktop-file-validate,
+отказ schema=999 без изменений, удаление ярлыка/тестовой программы passed.
+Перенос, native X11 binary smoke/TXT/PDF и Ubuntu 24.04 без Python/Qt/сети passed.
+На инструментированной QML-копии compiled backend CRUD/subtasks/regular/calendar/
+focus/garden/theme/backup + persisted SQLite passed; production не изменён.
+Проверены SHA-256, все 3791 файла и распакованный архив, 0 запрещённых путей
+и 0 кандидатов секретов. Повторный исходный/history scan: 516 файлов/2548 blob,
+0 кандидатов. pip-audit 2.10.1: 26 distributions, 0 alerts/0 skipped;
+нативные Qt advisories и сторонние лицензии остаются отдельно. Подробности,
+системные требования, измерения и ограничения — LINUX_BUILD_REPORT.md.
