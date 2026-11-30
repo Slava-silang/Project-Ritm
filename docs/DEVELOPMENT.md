@@ -1,5 +1,11 @@
 # Окружение, запуск и выпуск
 
+## Windows x64 для автономного desktop
+
+Сборка начинается в `Ritm-desktop`. Используйте PowerShell и отдельное
+окружение Python 3.12. Команды, состав поставки, путь профиля и порядок
+установки приведены в [инструкции Windows](../Ritm-desktop/packaging/WINDOWS.md).
+
 ## Установка новых Linux-поставок
 
 Новая сборка содержит install_linux.py + install_launcher.py и schema metadata.

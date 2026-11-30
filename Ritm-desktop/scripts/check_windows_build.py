@@ -115,6 +115,10 @@ def check(archive):
             | {
                 "COPILOT_HOME": str(working / "copilot"),
                 "GH_CONFIG_DIR": str(working / "gh"),
+                "HOME": str(working),
+                "USERPROFILE": str(working),
+                "APPDATA": str(working / "appdata"),
+                "LOCALAPPDATA": str(working / "localappdata"),
             },
             capture_output=True,
             check=True,
