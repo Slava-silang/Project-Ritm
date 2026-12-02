@@ -4,7 +4,7 @@
 
 ## Выбор комплекта
 
-- `Ritm-Decktop` — автономный desktop, отдельный вложенный Git; основной источник релиза.
+- `Ritm-desktop` — автономный desktop, отдельный вложенный Git; основной источник релиза.
 - `Ritm-desktop-server` — полный клиент с заготовками синхронизации.
 - Корневые `src`, `assets`, `scripts` — общая разработка полной версии.
 - `Ritm-server` пока содержит описание будущего backend, запускать там нечего.
@@ -40,10 +40,10 @@ Smoke создаёт временный профиль и закрывает о�
 
 Канонические рецепты, инструменты и ограничения:
 
-- [Linux](../Ritm-Decktop/packaging/LINUX.md).
-- [Windows](../Ritm-Decktop/packaging/WINDOWS.md).
+- [Linux](../Ritm-desktop/packaging/LINUX.md).
+- [Windows](../Ritm-desktop/packaging/WINDOWS.md).
 
-Из `Ritm-Decktop` на Linux, после установки packaging-зависимостей:
+Из `Ritm-desktop` на Linux, после установки packaging-зависимостей:
 
 ```sh
 .venv/bin/python scripts/build_linux.py --prepare-only

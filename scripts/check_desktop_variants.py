@@ -49,7 +49,7 @@ def same_source(first, second):
 
 def check(root):
     full = root / "Ritm-desktop-server"
-    offline = root / "Ritm-Decktop"
+    offline = root / "Ritm-desktop"
     original, connected, standalone = runtime(root), runtime(full), runtime(offline)
     errors = []
     if original.keys() != connected.keys():

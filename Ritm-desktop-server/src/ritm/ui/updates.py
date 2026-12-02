@@ -9,7 +9,7 @@ from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequ
 
 from ritm import __version__
 
-REPOSITORY = "Slava-silang/Ritm-Decktop"
+REPOSITORY = "Slava-silang/Ritm-desktop"
 RELEASES_URL = f"https://github.com/{REPOSITORY}/releases"
 API_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 MAX_RESPONSE = 256 * 1024

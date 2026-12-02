@@ -16,7 +16,7 @@ def test_shared_variant_guard(tmp_path, drift):
     for folder, extra in (
         (tmp_path, "src/ritm/integrations/sync_codec.py"),
         (tmp_path / "Ritm-desktop-server", "src/ritm/integrations/sync_codec.py"),
-        (tmp_path / "Ritm-Decktop", "src/ritm/storage/database_compat.py"),
+        (tmp_path / "Ritm-desktop", "src/ritm/storage/database_compat.py"),
     ):
         config = {
             "python": shared + [extra],
@@ -28,7 +28,7 @@ def test_shared_variant_guard(tmp_path, drift):
         manifest = folder / "assets/pet/manifest.json"
         manifest.parent.mkdir(parents=True, exist_ok=True)
         manifest.write_text(
-            json.dumps({"assets": []}, indent=4 if folder.name == "Ritm-Decktop" else None)
+            json.dumps({"assets": []}, indent=4 if folder.name == "Ritm-desktop" else None)
         )
         for name in config["python"]:
             p = folder / name
@@ -53,11 +53,11 @@ def test_shared_variant_guard(tmp_path, drift):
         p = folder / "packaging/desktop-inputs.json"
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(config))
-    (tmp_path / "Ritm-Decktop/src/ritm/storage/sqlite.py").write_text("# local adapter\n")
+    (tmp_path / "Ritm-desktop/src/ritm/storage/sqlite.py").write_text("# local adapter\n")
     if drift == "python":
-        (tmp_path / "Ritm-Decktop/src/main.py").write_text("# forgotten shared patch\n")
+        (tmp_path / "Ritm-desktop/src/main.py").write_text("# forgotten shared patch\n")
     if drift == "manifest":
-        (tmp_path / "Ritm-Decktop/assets/pet/manifest.json").write_text(
+        (tmp_path / "Ritm-desktop/assets/pet/manifest.json").write_text(
             json.dumps({"assets": [], "changed": True})
         )
     result = subprocess.run(

@@ -34,7 +34,7 @@ def check(root):
     ]
     active += [root / name for name in ("README.md", "AGENTS.md", "GLOSSARY.md")]
     active += list((root / "packaging").glob("*.md"))
-    for folder in ("Ritm-Decktop", "Ritm-desktop-server", "Ritm-server"):
+    for folder in ("Ritm-desktop", "Ritm-desktop-server", "Ritm-server"):
         active += list((root / folder).glob("README.md"))
         active += list((root / folder / "packaging").glob("*.md"))
     count = 0

@@ -34,7 +34,7 @@ try:
     assert updates._settings.value("skippedVersion") == "0.2.0"
     updates.offered.emit()
     gui.click("openUpdateRelease")
-    assert opened == ["https://github.com/Slava-silang/Ritm-Decktop/releases/tag/v0.2.0"]
+    assert opened == ["https://github.com/Slava-silang/Ritm-desktop/releases/tag/v0.2.0"]
     gui.wait_for(lambda: not gui.item("updateDialog").property("visible"))
 finally:
     updates.close()

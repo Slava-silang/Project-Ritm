@@ -2,7 +2,7 @@
 
 Настольный планировщик задач, календарь, фокусировка и компаньоны.
 Стек: Python 3.12, PySide6/QML, SQLite. Основной автономный клиент —
-[Ritm-Decktop](Ritm-Decktop/README.md); он ведётся в отдельном вложенном Git-репозитории.
+[Ritm-desktop](Ritm-desktop/README.md); он ведётся в отдельном вложенном Git-репозитории.
 
 ## Где искать информацию
 
@@ -12,14 +12,14 @@
 - [Согласованные требования](docs/SPEC.md) и [изменения после первого релиза](docs/plans/POST_RELEASE_01.md).
 - [Архитектура и комплекты проекта](docs/ARCHITECTURE.md).
 - [Запуск и сборка](docs/DEVELOPMENT.md), [проверки](docs/TESTING.md).
-- [Инструкция Linux](Ritm-Decktop/packaging/LINUX.md), [инструкция Windows](Ritm-Decktop/packaging/WINDOWS.md).
+- [Инструкция Linux](Ritm-desktop/packaging/LINUX.md), [инструкция Windows](Ritm-desktop/packaging/WINDOWS.md).
 
 ## Запуск из исходников
 
 Из папки автономного клиента, при установленном Python 3.12 и uv:
 
 ```sh
-cd Ritm-Decktop
+cd Ritm-desktop
 uv sync --locked --extra copilot
 uv run --locked ritm
 ```

@@ -67,7 +67,7 @@ def test_numeric_versions_and_untrusted_urls():
     data = release("v0.10.0", html_url="https://evil.example/payload")
     assert (
         newer_release(data, "0.9.0")["url"]
-        == "https://github.com/Slava-silang/Ritm-Decktop/releases/tag/v0.10.0"
+        == "https://github.com/Slava-silang/Ritm-desktop/releases/tag/v0.10.0"
     )
     data["prerelease"] = True
     assert newer_release(data) is None

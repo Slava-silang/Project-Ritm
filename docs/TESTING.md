@@ -31,7 +31,7 @@
 Общие тесты остаются в корне. Чтобы проверить именно автономные модули из него:
 
 ```sh
-PYTHONPATH="$PWD/Ritm-Decktop/src" .venv/bin/python -m pytest tests/ИМЯ_ТЕСТА.py -q
+PYTHONPATH="$PWD/Ritm-desktop/src" .venv/bin/python -m pytest tests/ИМЯ_ТЕСТА.py -q
 ```
 
 Sync-only тесты не относятся к автономному комплекту. Некоторые GUI-сценарии

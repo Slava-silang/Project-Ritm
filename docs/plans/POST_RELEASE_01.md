@@ -3,7 +3,7 @@
 Согласовано 2 декабря 2026. Это требования и план следующего выпуска,
 а не отчёт об исправленных ошибках. Текущая реализация пока содержит
 Copilot/Gmail и прежнюю проверку выпусков. Общие изменения относятся к root,
-Ritm-Decktop и Ritm-desktop-server согласно PROJECT_LAYOUT.md.
+Ritm-desktop и Ritm-desktop-server согласно PROJECT_LAYOUT.md.
 
 ## Решения пользователя
 
