@@ -78,3 +78,6 @@ Ritm-desctop-server
 /Ritm-desktop-server/
 # Isolated Graphify developer environment and verified source cache.
 /.tools/graphify/
+# Isolated tools from obsidian
+/docs/.obsidian
+
