@@ -325,6 +325,7 @@ def test_prepared_metadata_does_not_force_unused_build_dependencies(tmp_path):
     prepared = inputs.prepare(root, tmp_path / "prepared")
     config = configparser.ConfigParser()
     config.read(prepared / "pysidedeploy.spec")
+    assert "platforminputcontexts" in config["qt"]["plugins"].split(",")
     flags = shlex.split(config["nuitka"]["extra_args"])
     metadata = [flag for flag in flags if flag.startswith("--include-distribution-metadata=")]
     assert metadata == ["--include-distribution-metadata=github-copilot-sdk"]

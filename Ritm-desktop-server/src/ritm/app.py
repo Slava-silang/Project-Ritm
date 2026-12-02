@@ -1,19 +1,60 @@
 """Точка входа и загрузка начального QML-окна."""
 
 import argparse
+import hashlib
+import os
 import signal
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic, sleep
 
 from PySide6.QtCore import QLockFile, QStandardPaths, QTimer, QUrl
 from PySide6.QtGui import QIcon
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication
 
 from ritm import __version__
 from ritm.ui.tasks import TaskController
+
+
+def activation_name(profile):
+    identity = os.path.normcase(str(profile.resolve()))
+    return "ritm-" + hashlib.sha256(os.fsencode(identity)).hexdigest()[:32]
+
+
+def activate_running_session(name):
+    deadline = monotonic() + 1
+    while monotonic() < deadline:
+        socket = QLocalSocket()
+        socket.connectToServer(name)
+        if socket.waitForConnected(100):
+            socket.disconnectFromServer()
+            return True
+        sleep(0.05)
+    return False
+
+
+def listen_for_activation(name, show_window, parent):
+    server = QLocalServer(parent)
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+    # Only the holder of the profile lock starts the listener.
+    QLocalServer.removeServer(name)
+    if not server.listen(name):
+        print("Не удалось включить повторное открытие окна «Ритма».", file=sys.stderr)
+        return server
+
+    def activate():
+        while server.hasPendingConnections():
+            socket = server.nextPendingConnection()
+            socket.abort()
+            socket.deleteLater()
+        show_window()
+
+    server.newConnection.connect(activate)
+    return server
 
 
 def load_window(
@@ -104,6 +145,10 @@ def main() -> int:
     lock = QLockFile(str(profile / "ritm.lock"))
     lock.setStaleLockTime(0)
     if not lock.tryLock(0):
+        if lock.error() == QLockFile.LockError.LockFailedError and activate_running_session(
+            activation_name(profile)
+        ):
+            return 0
         print("Профиль «Ритма» уже открыт или недоступен для записи.", file=sys.stderr)
         return 1
     if sys.platform == "win32" and "__compiled__" in globals():
@@ -135,6 +180,7 @@ def main() -> int:
     planner = None
     companion = None
     updates = None
+    activation = None
     try:
         if not args.smoke_test:
             from ritm.platform.desktop import DesktopIntegration
@@ -181,6 +227,7 @@ def main() -> int:
             QTimer.singleShot(1200, updates.start)
         if desktop is not None:
             desktop.attach(engine.rootObjects()[0], args.start_hidden)
+            activation = listen_for_activation(activation_name(profile), desktop.showWindow, app)
         if sys.platform.startswith("linux") and not args.smoke_test:
             from ritm.platform.power import LinuxPowerMonitor
 
@@ -192,6 +239,8 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 1
     finally:
+        if activation is not None:
+            activation.close()
         if updates is not None:
             updates.close()
         if companion is not None:

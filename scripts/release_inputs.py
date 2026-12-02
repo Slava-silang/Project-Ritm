@@ -267,7 +267,10 @@ def prepare(root, parent, *, extra_files=None, extra_notices=None):
         config["app"]["exec_directory"] = "output"
         config["qt"]["qml_files"] = ",".join(spec["qml"])
         config["qt"]["modules"] = ",".join(spec["qt_modules"])
-        config["qt"]["plugins"] = ",".join(spec["qt_plugins"])
+        plugins = list(spec["qt_plugins"])
+        if sys.platform.startswith("linux"):
+            plugins.append("platforminputcontexts")
+        config["qt"]["plugins"] = ",".join(plugins)
         import shlex
 
         args = [
