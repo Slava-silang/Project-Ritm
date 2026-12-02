@@ -1,0 +1,272 @@
+{
+  "date": "2026-12-02",
+  "documents": [
+    {
+      "original": "docs/PROMPTS.md",
+      "archive": "docs/archive/2026-12-02/PROMPTS.md",
+      "original_sha256": "39d7bb2afae2dbfe1129b4dbb47f29fe9be2c9c1d5caf575c0a498d97e6a356e",
+      "stored_sha256": "296e6988f6d2088d295ed3ff8672df4459ec5fdc9633587f1941c23bc0b4c31d"
+    },
+    {
+      "original": "docs/ISSUES.md",
+      "archive": "docs/archive/2026-12-02/ISSUES.md",
+      "original_sha256": "b0069b2877c9cd41a7ac2b11aed6df5672ff366c1ef40f526a99881248f66f85",
+      "stored_sha256": "36fa4877f040a86ec2370216d79eff959e379a3c1912c72e715a2397a1ecd4f6"
+    },
+    {
+      "original": "docs/ARCHITECTURE.md",
+      "archive": "docs/archive/2026-12-02/ARCHITECTURE.md",
+      "original_sha256": "f20341789eaaece6a9b3b6ff02ab3934205f3ff734a2e48ca6023d0ff17f941b",
+      "stored_sha256": "8c80a135c80d8175fcf71c4403700d5f1dc315e8e6efcc21b065bd98fe3a09fd"
+    },
+    {
+      "original": "docs/REPOSITORY_BOUNDARIES.md",
+      "archive": "docs/archive/2026-12-02/REPOSITORY_BOUNDARIES.md",
+      "original_sha256": "47043675fb4d40b6d97d74ad54701fb77ab9848c814d202e62715ac727cf4344",
+      "stored_sha256": "30285296530a043c4b114a834cb201966b4ea4448867f3c8d18df375e062a279"
+    },
+    {
+      "original": "docs/STATUS.md",
+      "archive": "docs/archive/2026-12-02/STATUS.md",
+      "original_sha256": "ae90c88493ac6161aca5a1fbb72190c39c7524e7dfa7a24a3b9b20bf7f20ef2e",
+      "stored_sha256": "5af24ee3c39ad4bc1465c55bd5d79cdd8b755d2c93a1ccc5353303b7236b9bc8"
+    },
+    {
+      "original": "docs/DESKTOP_SOURCE_AUDIT.md",
+      "archive": "docs/archive/2026-12-02/DESKTOP_SOURCE_AUDIT.md",
+      "original_sha256": "4da4519bc7c4ee99a69516430eb9c26a476dc274e8a3ee80bb19f27b85b00fa1",
+      "stored_sha256": "3459ea5a6ccbfe3780b97341d343877738991b9b850ceaabbd3038a0f4382a9d"
+    },
+    {
+      "original": "docs/DEVELOPMENT.md",
+      "archive": "docs/archive/2026-12-02/DEVELOPMENT.md",
+      "original_sha256": "8e87ded66766e9629a4ee8275462c5cbfb2a6048b2ade3803e2e4d15ea84fd32",
+      "stored_sha256": "f315dd5e85e6c3d58f7a8a9543dcc35887e6cf1aeaa8f9927ece980b6c8e6fd9"
+    },
+    {
+      "original": "docs/PROJECT_LAYOUT.md",
+      "archive": "docs/archive/2026-12-02/PROJECT_LAYOUT.md",
+      "original_sha256": "f206f0b80686a531607400bf90c270c5f8b874844a4cbd2b9bfbf2a88a8251b2",
+      "stored_sha256": "0608b7acf31f73f816cac57d2dac39182d27b0ca8a50cc92ccfa6a807789493c"
+    },
+    {
+      "original": "docs/TASKS.md",
+      "archive": "docs/archive/2026-12-02/TASKS.md",
+      "original_sha256": "2473f547e8a830358458a966f9b1d343c465d3dce35af141f4a2f4b47645a75a",
+      "stored_sha256": "076e438c9152fd582e21a5a8b7e65c2290127ff8294eeaabd16d0cd46ed0171d"
+    },
+    {
+      "original": "docs/TESTING.md",
+      "archive": "docs/archive/2026-12-02/TESTING.md",
+      "original_sha256": "81604324c8639ccd32aa0f236f74a6ff00dd5481687a746e4e10dabf0c9839e2",
+      "stored_sha256": "4cdaa870967d18bdc4cb01cbd16083ac3e6987eda3e2987000cf32899c73484b"
+    },
+    {
+      "original": "docs/DESKTOP_READINESS.md",
+      "archive": "docs/archive/2026-12-02/DESKTOP_READINESS.md",
+      "original_sha256": "b9419eb3239286700006f4830c6089659d2203c403198dacf3ab6d4d03c7f652",
+      "stored_sha256": "a573fc742a82342eb89ef7e410e3c8028b3d6a3d7d5740c566da9c89ddcafa20"
+    },
+    {
+      "original": "README.md",
+      "archive": "docs/archive/2026-12-02/README-original.md",
+      "original_sha256": "61396edcc8e801bf7d3cd916cd0a21c05a7fa503a25c331db5725ee49757901c",
+      "stored_sha256": "a7c5bddcc04c4aa66d4e2166de35d417f39a3a4c8ea34b900fc80e8495baffe0"
+    }
+  ],
+  "duplicates": [
+    {
+      "removed": "Ritm-Decktop/LINUX_BUILD_REPORT.md",
+      "canonical": "docs/reports/LINUX_BUILD_REPORT.md",
+      "sha256": "1ccce1e2786ae7444db525ff5ceaf12d9dbd0bdebec73756cd8efe76f12b71cf"
+    },
+    {
+      "removed": "Ritm-Decktop/WINDOWS_BUILD_REPORT.md",
+      "canonical": "docs/reports/WINDOWS_BUILD_REPORT.md",
+      "sha256": "51e0c18231e0433a79b0804b81d3d4617ee0ec6eab12e90e80aaebe7be97d64e"
+    }
+  ],
+  "generated_removed": [
+    {
+      "path": "build/compile-1vij340b",
+      "files": 515,
+      "bytes": 42716845,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "build/compile-7mdk9xaa",
+      "files": 515,
+      "bytes": 42717072,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "build/compile-c9l05429",
+      "files": 515,
+      "bytes": 42716845,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "build/compile-nwohchkp",
+      "files": 4303,
+      "bytes": 542774557,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "build/compile-v9ai_10q",
+      "files": 515,
+      "bytes": 42716845,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "build/compile-x3ft8tiu",
+      "files": 515,
+      "bytes": 42716845,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "build/compile-x9pbva9h",
+      "files": 515,
+      "bytes": 42715733,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "Ritm-Decktop/build/compile-6s9a0kff",
+      "files": 489,
+      "bytes": 42386466,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "Ritm-Decktop/build/compile-79xmgqko",
+      "files": 490,
+      "bytes": 42386467,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "Ritm-Decktop/build/compile-8n7cmeoy",
+      "files": 4281,
+      "bytes": 538962498,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "Ritm-Decktop/build/compile-fcwa1jt6",
+      "files": 490,
+      "bytes": 42386467,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "Ritm-Decktop/build/compile-jchksaak",
+      "files": 486,
+      "bytes": 42313606,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "Ritm-Decktop/build/compile-y_10nhj7",
+      "files": 490,
+      "bytes": 42386467,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "Ritm-Decktop/build/failed-release-candidates",
+      "files": 3795,
+      "bytes": 705034796,
+      "reason": "stale generated compiler output, before 2026-12-01"
+    },
+    {
+      "path": "src/ritm/application/__pycache__",
+      "files": 14,
+      "bytes": 106530,
+      "reason": "Python bytecode cache"
+    },
+    {
+      "path": "src/ritm/platform/__pycache__",
+      "files": 9,
+      "bytes": 79902,
+      "reason": "Python bytecode cache"
+    },
+    {
+      "path": "src/ritm/storage/__pycache__",
+      "files": 32,
+      "bytes": 488008,
+      "reason": "Python bytecode cache"
+    },
+    {
+      "path": "src/ritm/ui/__pycache__",
+      "files": 15,
+      "bytes": 279870,
+      "reason": "Python bytecode cache"
+    },
+    {
+      "path": "src/ritm/domain/__pycache__",
+      "files": 19,
+      "bytes": 145993,
+      "reason": "Python bytecode cache"
+    },
+    {
+      "path": "src/ritm/integrations/__pycache__",
+      "files": 23,
+      "bytes": 370101,
+      "reason": "Python bytecode cache"
+    },
+    {
+      "path": "src/ritm/__pycache__",
+      "files": 3,
+      "bytes": 11974,
+      "reason": "Python bytecode cache"
+    },
+    {
+      "path": "tests/__pycache__",
+      "files": 115,
+      "bytes": 4724071,
+      "reason": "Python bytecode cache"
+    },
+    {
+      "path": "scripts/__pycache__",
+      "files": 4,
+      "bytes": 62131,
+      "reason": "Python bytecode cache"
+    },
+    {
+      "path": "Ritm-Decktop/scripts/__pycache__",
+      "files": 1,
+      "bytes": 23202,
+      "reason": "Python bytecode cache"
+    },
+    {
+      "path": ".pytest_cache",
+      "files": 5,
+      "bytes": 186266,
+      "reason": "test/lint cache"
+    },
+    {
+      "path": ".ruff_cache",
+      "files": 20,
+      "bytes": 21030,
+      "reason": "test/lint cache"
+    },
+    {
+      "path": ".ruff_cache",
+      "files": 3,
+      "bytes": 266,
+      "reason": "cache regenerated during verification"
+    }
+  ],
+  "preserved": [
+    "tasks.sqlite3",
+    ".ritm-restore-lock.sqlite3",
+    "appearance.json",
+    "backups",
+    "backup-last-day",
+    "backup-profile-id",
+    ".venv",
+    "dist",
+    "Ritm-Decktop/dist",
+    "artifacts",
+    "generated_images",
+    "assets/theme_*",
+    "build/prepared",
+    "Ritm-Decktop/build/prepared",
+    "build/nuitka-cache",
+    "Ritm-Decktop/build/nuitka-cache"
+  ],
+  "note": "No user data or ready release artifacts deleted. Only old untracked compiler outputs and cache directories."
+}
