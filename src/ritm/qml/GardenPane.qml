@@ -2,26 +2,61 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs as Dialogs
 
 Item {
     id: pane
+    component UiCheck: RitmCheckBox {
+        appearance: pane.appearance
+    }
+    component UiTool: RitmButton {
+        appearance: pane.appearance
+        compact: true
+        quiet: true
+    }
+    component UiButton: RitmButton {
+        appearance: pane.appearance
+    }
+    component UiCombo: RitmComboBox {
+        appearance: pane.appearance
+    }
+    component UiField: RitmTextField {
+        appearance: pane.appearance
+    }
+    component UiDialog: RitmDialog {
+        appearance: pane.appearance
+    }
+    component UiFooter: RitmDialogFooter {
+        appearance: pane.appearance
+    }
     required property var backend
     required property var appearance
     property bool active: visible
     readonly property var board: backend.gardenBoard
     readonly property var scene: backend.gardenScene
     readonly property bool narrow: width < appearance.dp(900)
-    readonly property bool dialogsOpen: tools.visible || sale.visible || progress.visible
-    readonly property bool writable: board.ready && backend.garden.enabled && !backend.busy &&
-                                     !backend.gardenCommandPending
+    readonly property bool dialogsOpen: tools.visible || sale.visible || progress.visible || exportMenu.visible || exportFile.visible
+    readonly property bool viewingArchive: archiveTab !== "current" || !!board.readOnly
+    readonly property bool shopVisible: !viewingArchive && tab === "shop"
+    readonly property var archive: backend.gardenArchive
+    readonly property var archiveRows: archiveTab === "favorites" ? archive.favorites : archive.recent
+    readonly property bool emptyFavorites: archiveTab === "favorites" && !archive.favorites.length
+    readonly property bool hasArchiveSelection: archiveTab === "current" || archiveRows.some(m => m.month === archive.selectedMonth)
+    readonly property bool hideArchiveField: emptyFavorites || !hasArchiveSelection
+    readonly property bool favorite: archive.favorites.some(m => m.month === archive.selectedMonth)
+    readonly property bool canNavigate: !backend.busy && !backend.gardenCommandPending
+    property string archiveTab: "current"
+    readonly property bool writable: !viewingArchive && board.ready && backend.garden.enabled && !backend.busy && !backend.gardenCommandPending
     property string selectedId: ""
     property string placingId: ""
     property string mode: "select"
     property string localError: ""
+    property string exportNotice: ""
     property string sourceIdentity: ""
+    property string sourceMonth: ""
     property var hover: ({
-                             valid: false
-                         })
+            valid: false
+        })
     property int zoom: 1
     property string tab: "shop"
     property int oldOriginX: 0
@@ -31,12 +66,34 @@ Item {
     readonly property var preview: {
         const revision = board.revision;
         return placingId && hover.valid ? backend.gardenPlacement(placingId, hover.x, hover.y) : ({
-                                                                                                      error: "",
-                                                                                                      cells: []
-                                                                                                  });
+                error: "",
+                cells: []
+            });
     }
     signal leave
 
+    function openArchive(kind) {
+        cancelPlacement();
+        tools.close();
+        sale.close();
+        archiveTab = kind;
+        const rows = kind === "favorites" ? archive.favorites : archive.recent;
+        const month = kind === "current" || !rows.length ? "" : rows[kind === "recent" && rows.length > 1 ? 1 : 0].month;
+        backend.setGardenMonth(month);
+    }
+    function beginExport(kind) {
+        const offer = backend.prepareGardenExport(kind);
+        if (!offer.token)
+            return;
+        exportNotice = "";
+        exportFile.token = offer.token;
+        exportFile.month = offer.month;
+        exportFile.title = qsTr("Сохранить сад · %1").arg(offer.month);
+        exportFile.nameFilters = kind === "html" ? [qsTr("Автономный сад (*.html)")] : [qsTr("Изображение PNG (*.png)")];
+        exportFile.defaultSuffix = kind;
+        exportFile.selectedFile = offer.file;
+        exportFile.open();
+    }
     function cancelPlacement() {
         placingId = "";
         mode = "select";
@@ -57,8 +114,14 @@ Item {
     }
     function clickCell(px, py) {
         hover = backend.gardenCellAt(px, py);
-        if (!hover.valid || !writable)
+        if (!hover.valid)
             return;
+        if (!writable) {
+            selectedId = hover.itemId;
+            if (selectedId && narrow)
+                tools.open();
+            return;
+        }
         localError = "";
         if (placingId) {
             if (preview.error) {
@@ -66,22 +129,22 @@ Item {
                 return;
             }
             backend.gardenCommand({
-                                      action: "place",
-                                      id: placingId,
-                                      x: hover.x,
-                                      y: hover.y
-                                  });
+                action: "place",
+                id: placingId,
+                x: hover.x,
+                y: hover.y
+            });
         } else if (mode !== "select") {
             if (hover.itemId) {
                 localError = qsTr("Грунт меняется только на свободной клетке.");
                 return;
             }
             backend.gardenCommand({
-                                      action: "terrain",
-                                      x: hover.x,
-                                      y: hover.y,
-                                      terrain: mode
-                                  });
+                action: "terrain",
+                x: hover.x,
+                y: hover.y,
+                terrain: mode
+            });
         } else {
             selectedId = hover.itemId;
             if (selectedId && narrow)
@@ -90,10 +153,8 @@ Item {
         viewport.forceActiveFocus();
     }
     function clampView() {
-        viewport.contentX = Math.max(0, Math.min(viewport.contentX, viewport.contentWidth
-                                                 - viewport.width));
-        viewport.contentY = Math.max(0, Math.min(viewport.contentY, viewport.contentHeight
-                                                 - viewport.height));
+        viewport.contentX = Math.max(0, Math.min(viewport.contentX, viewport.contentWidth - viewport.width));
+        viewport.contentY = Math.max(0, Math.min(viewport.contentY, viewport.contentHeight - viewport.height));
     }
     function centerView() {
         viewport.contentX = Math.max(0, (viewport.contentWidth - viewport.width) / 2);
@@ -109,19 +170,35 @@ Item {
             clampView();
         });
     }
+    function keyboardCell(dx, dy) {
+        const x = Math.max(0, Math.min(9, (hover.valid ? hover.x : 5) + dx));
+        const y = Math.max(0, Math.min(9, (hover.valid ? hover.y : 5) + dy));
+        const cell = (scene.cells || []).find(c => c.x === x && c.y === y);
+        if (!cell)
+            return;
+        hover = backend.gardenCellAt(cell.centerX, cell.centerY);
+        viewport.contentX = cell.centerX * zoom - viewport.width / 2;
+        viewport.contentY = cell.centerY * zoom - viewport.height / 2;
+        clampView();
+    }
     onVisibleChanged: if (!visible) {
-                          tools.close();
-                          sale.close();
-                          cancelPlacement();
-                      }
+        tools.close();
+        sale.close();
+        progress.close();
+        cancelPlacement();
+    }
     onPreviewChanged: if (worldLoader.item)
-                          worldLoader.item.repaint()
+        worldLoader.item.repaint()
     onHoverChanged: if (worldLoader.item)
-                        worldLoader.item.repaint()
+        worldLoader.item.repaint()
     onSelectedChanged: if (worldLoader.item)
-                           worldLoader.item.repaint()
+        worldLoader.item.repaint()
     Connections {
         target: pane.backend
+        function onActionSucceeded(action: string) {
+            if (action === "garden_export")
+                pane.exportNotice = qsTr("Сад %1 сохранён.").arg(exportFile.month);
+        }
         function onGardenCommandDone(identifier: string) {
             pane.placingId = "";
             pane.localError = "";
@@ -131,11 +208,12 @@ Item {
             }
         }
         function onGardenBoardChanged() {
-            if (pane.board.identity !== pane.sourceIdentity) {
+            if (pane.board.identity !== pane.sourceIdentity || pane.board.month !== pane.sourceMonth) {
                 pane.selectedId = "";
                 pane.cancelPlacement();
                 sale.close();
                 pane.sourceIdentity = pane.board.identity;
+                pane.sourceMonth = pane.board.month;
             }
             if (!pane.board.items.some(item => item.id === pane.selectedId))
                 pane.selectedId = "";
@@ -174,7 +252,7 @@ Item {
         Flow {
             Layout.fillWidth: true
             spacing: pane.appearance.dp(6)
-            CheckBox {
+            UiCheck {
                 objectName: "gardenEnabled"
                 text: pane.narrow ? qsTr("Учёт сада") : qsTr("Учитывать работу для сада")
                 checked: pane.backend.garden.enabled
@@ -183,8 +261,7 @@ Item {
             }
             Label {
                 objectName: "gardenBalance"
-                text: pane.backend.garden.error ? qsTr("Монеты: —") : qsTr("Монеты: %1").arg(
-                                                      pane.backend.garden.balance)
+                text: pane.backend.garden.error ? qsTr("Монеты: —") : (pane.viewingArchive ? qsTr("Монеты сейчас: %1") : qsTr("Монеты: %1")).arg(pane.backend.garden.balance)
                 padding: pane.appearance.dp(8)
             }
             Label {
@@ -192,49 +269,153 @@ Item {
                 text: qsTr("Удобрение: %1").arg(pane.board.fertilizer)
                 padding: pane.appearance.dp(8)
             }
-            Button {
+            UiButton {
                 objectName: "gardenProgressWhenOff"
-                visible: !pane.backend.garden.enabled && pane.backend.garden.subscribed
+                visible: pane.backend.garden.subscribed && (!pane.backend.garden.enabled || !pane.board.ready || pane.narrow)
                 text: qsTr("Прогресс")
                 onClicked: progress.open()
             }
-            Button {
-                objectName: "closeGarden"
+            UiButton {
+                objectName: !pane.narrow || !pane.board.ready || pane.hideArchiveField ? "closeGarden" : ""
+                visible: !pane.narrow || !pane.board.ready || pane.hideArchiveField
                 text: qsTr("К задачам")
                 onClicked: pane.leave()
             }
         }
+        Flow {
+            Layout.fillWidth: true
+            visible: pane.backend.garden.enabled && !!pane.archive.currentMonth
+            spacing: pane.appearance.dp(6)
+            UiButton {
+                objectName: "gardenCurrentTab"
+                visible: !pane.narrow
+                text: qsTr("Текущий")
+                highlighted: pane.archiveTab === "current"
+                enabled: pane.canNavigate
+                onClicked: pane.openArchive("current")
+            }
+            UiButton {
+                objectName: "gardenArchiveTab"
+                visible: !pane.narrow
+                text: qsTr("Архив")
+                highlighted: pane.archiveTab === "recent"
+                enabled: pane.canNavigate
+                onClicked: pane.openArchive("recent")
+            }
+            UiButton {
+                objectName: "gardenFavoritesTab"
+                visible: !pane.narrow
+                text: qsTr("Избранное · %1/20").arg(pane.archive.count)
+                highlighted: pane.archiveTab === "favorites"
+                enabled: pane.canNavigate
+                onClicked: pane.openArchive("favorites")
+            }
+            UiCombo {
+                objectName: "gardenArchiveSection"
+                visible: pane.narrow
+                width: pane.appearance.dp(130)
+                model: [qsTr("Текущий"), qsTr("Архив"), qsTr("Избранное")]
+                currentIndex: ["current", "recent", "favorites"].indexOf(pane.archiveTab)
+                enabled: pane.canNavigate
+                onActivated: index => pane.openArchive(["current", "recent", "favorites"][index])
+                Accessible.name: qsTr("Раздел сада")
+            }
+            UiCombo {
+                objectName: "gardenArchiveMonth"
+                visible: pane.archiveTab !== "current" && pane.archiveRows.length > 0
+                width: pane.appearance.dp(pane.narrow ? 120 : 240)
+                model: pane.archiveRows
+                textRole: "title"
+                currentIndex: pane.archiveRows.findIndex(m => m.month === pane.archive.selectedMonth)
+                enabled: pane.canNavigate
+                onActivated: index => pane.backend.setGardenMonth(pane.archiveRows[index].month)
+                Accessible.name: qsTr("Месяц сада")
+            }
+            UiTool {
+                objectName: "gardenFavorite"
+                visible: !pane.hideArchiveField
+                text: pane.narrow ? (pane.favorite ? "★" : "☆") : pane.favorite ? qsTr("★ Убрать отметку") : qsTr("☆ В избранное")
+                Accessible.name: pane.favorite ? qsTr("Убрать сад из избранного") : qsTr("Добавить сад в избранное")
+                ToolTip.visible: hovered
+                ToolTip.text: pane.favorite ? qsTr("Убрать отметку · %1/20").arg(pane.archive.count) : qsTr("В избранное · %1/20").arg(pane.archive.count)
+                enabled: pane.canNavigate && pane.board.ready
+                onClicked: pane.backend.setGardenFavorite(!pane.favorite)
+            }
+            UiTool {
+                id: exportButton
+                objectName: "gardenExport"
+                visible: !pane.hideArchiveField
+                text: pane.narrow ? "↓" : qsTr("Экспорт")
+                enabled: pane.canNavigate && pane.board.ready
+                Accessible.name: qsTr("Экспорт выбранного сада")
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Сохранить выбранный сад в HTML или PNG")
+                onClicked: exportMenu.open()
+                Menu {
+                    id: exportMenu
+                    objectName: "gardenExportMenu"
+                    width: Math.min(pane.appearance.dp(300), pane.width - 24)
+                    x: Math.min(0, pane.width - exportButton.x - width)
+                    y: exportButton.height
+                    MenuItem {
+                        objectName: "gardenExportHtml"
+                        text: qsTr("Сад для браузера (HTML)…")
+                        onTriggered: pane.beginExport("html")
+                    }
+                    MenuItem {
+                        objectName: "gardenExportPng"
+                        text: qsTr("Изображение PNG…")
+                        onTriggered: pane.beginExport("png")
+                    }
+                }
+            }
+        }
+        Label {
+            objectName: "gardenFavoritesEmpty"
+            Layout.fillWidth: true
+            visible: pane.backend.garden.enabled && pane.emptyFavorites
+            text: qsTr("Избранное пока пусто. Выберите сад в архиве и нажмите «В избранное».")
+            wrapMode: Text.Wrap
+        }
         Label {
             Layout.fillWidth: true
-            visible: pane.board.ready
-            text: pane.narrow ? qsTr("Взрослых: %1 / 80 · Занято: %2 / 80").arg(
-                                    pane.board.matureCells).arg(pane.board.plantedCells) : qsTr(
-                                    "%1 · Взрослых клеток: %2 / 80 · Растениями занято: %3 / 80").arg(
-                                    pane.board.month).arg(pane.board.matureCells).arg(
-                                    pane.board.plantedCells)
+            visible: pane.backend.garden.enabled && !pane.hasArchiveSelection && !pane.emptyFavorites
+            text: qsTr("Выберите месяц из списка или вернитесь в текущий сад.")
+            wrapMode: Text.Wrap
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: pane.board.ready && !pane.hideArchiveField
+            text: (pane.viewingArchive ? qsTr("Только просмотр · ") : "") + (pane.narrow ? qsTr("Взрослых: %1 / 80 · Занято: %2 / 80").arg(pane.board.matureCells).arg(pane.board.plantedCells) : qsTr("%1 · Взрослых клеток: %2 / 80 · Растениями занято: %3 / 80").arg(pane.board.month).arg(pane.board.matureCells).arg(pane.board.plantedCells))
             wrapMode: Text.Wrap
         }
         Label {
             objectName: "gardenError"
             Layout.fillWidth: true
             visible: !!text
-            text: pane.backend.garden.error || pane.board.error || pane.localError || (
-                      pane.placingId ? pane.preview.error : "")
+            text: pane.backend.garden.error || pane.board.error || pane.localError || pane.backend.error || (pane.placingId ? pane.preview.error : "")
             color: pane.appearance.colors.warning
+            wrapMode: Text.Wrap
+        }
+        Label {
+            objectName: "gardenExportNotice"
+            Layout.fillWidth: true
+            visible: !!pane.exportNotice && !pane.backend.error && !pane.backend.garden.error
+            text: pane.exportNotice
+            color: pane.appearance.colors.secondary
             wrapMode: Text.Wrap
         }
         Flow {
             Layout.fillWidth: true
-            visible: !!pane.backend.garden.error || !!pane.board.error
-                     || pane.backend.gardenCommandPending
+            visible: !!pane.backend.garden.error || !!pane.board.error || pane.backend.gardenCommandPending
             spacing: pane.appearance.dp(6)
-            Button {
+            UiButton {
                 objectName: "retryGarden"
                 text: qsTr("Обновить сад")
                 enabled: !pane.backend.busy
                 onClicked: pane.backend.reload()
             }
-            Button {
+            UiButton {
                 objectName: "retryGardenCommand"
                 visible: pane.backend.gardenCommandPending
                 text: qsTr("Проверить действие")
@@ -245,16 +426,16 @@ Item {
         Label {
             Layout.fillWidth: true
             visible: !pane.backend.garden.enabled
-            text: qsTr(
-                      "Учёт выключен. Включите его, чтобы открыть участок. Монеты и достижения сохраняются; выключенный промежуток не начисляется.")
+            text: qsTr("Учёт выключен. Включите его, чтобы открыть участок. Монеты и достижения сохраняются; выключенный промежуток не начисляется.")
             wrapMode: Text.Wrap
         }
         Flow {
             Layout.fillWidth: true
-            visible: pane.board.ready
+            visible: pane.board.ready && !pane.hideArchiveField
             spacing: pane.appearance.dp(4)
-            ComboBox {
+            UiCombo {
                 objectName: "gardenMode"
+                visible: !pane.viewingArchive
                 width: pane.appearance.dp(pane.narrow ? 130 : 170)
                 model: [qsTr("Выбор"), qsTr("Трава"), qsTr("Грядка"), qsTr("Вода")]
                 currentIndex: ["select", "grass", "tilled_soil", "water"].indexOf(pane.mode)
@@ -264,32 +445,38 @@ Item {
                     pane.mode = ["select", "grass", "tilled_soil", "water"][index];
                 }
             }
-            Button {
+            UiButton {
                 objectName: "gardenZoom1"
                 visible: !pane.narrow
                 text: "1×"
                 highlighted: pane.zoom === 1
                 onClicked: pane.changeZoom(1)
             }
-            Button {
+            UiButton {
                 objectName: "gardenZoom2"
                 text: pane.narrow && pane.zoom === 2 ? "1×" : "2×"
                 highlighted: pane.zoom === 2
                 onClicked: pane.changeZoom(pane.narrow && pane.zoom === 2 ? 1 : 2)
             }
-            Button {
+            UiButton {
                 objectName: "gardenCenter"
                 visible: !pane.narrow
                 text: qsTr("Центр")
                 onClicked: pane.centerView()
             }
-            Button {
+            UiButton {
                 objectName: "gardenTools"
                 visible: pane.narrow
                 text: qsTr("Предметы")
                 onClicked: tools.open()
             }
-            Button {
+            UiButton {
+                objectName: pane.narrow && pane.board.ready && !pane.hideArchiveField ? "closeGarden" : ""
+                visible: pane.narrow
+                text: qsTr("К задачам")
+                onClicked: pane.leave()
+            }
+            UiButton {
                 objectName: "gardenCancelPlacement"
                 visible: !!pane.placingId || pane.mode !== "select"
                 text: qsTr("Отмена · Esc")
@@ -299,14 +486,13 @@ Item {
         Label {
             Layout.fillWidth: true
             visible: !!pane.placingId
-            text: pane.narrow ? qsTr("Посадка: %1 · Esc — отмена").arg(pane.selected.title || "") : qsTr(
-                                    "Выберите свободное основание для «%1». Предмет останется в инвентаре до размещения.").arg(
-                                    pane.selected.title || "")
+            text: pane.narrow ? qsTr("Посадка: %1 · Esc — отмена").arg(pane.selected.title || "") : qsTr("Выберите свободное основание для «%1». Предмет останется в инвентаре до размещения.").arg(pane.selected.title || "")
             wrapMode: Text.Wrap
         }
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            visible: !pane.hideArchiveField
             spacing: pane.appearance.dp(10)
             Rectangle {
                 Layout.fillWidth: true
@@ -341,6 +527,29 @@ Item {
                     ScrollBar.horizontal: ScrollBar {}
                     ScrollBar.vertical: ScrollBar {}
                     Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            if (!pane.hover.valid)
+                                pane.keyboardCell(0, 0);
+                            const cell = (pane.scene.cells || []).find(c => c.x === pane.hover.x && c.y === pane.hover.y);
+                            if (cell)
+                                pane.clickCell(cell.centerX, cell.centerY);
+                            event.accepted = true;
+                            return;
+                        }
+                        if (event.modifiers & Qt.ShiftModifier) {
+                            if (event.key === Qt.Key_Left)
+                                pane.keyboardCell(-1, 0);
+                            else if (event.key === Qt.Key_Right)
+                                pane.keyboardCell(1, 0);
+                            else if (event.key === Qt.Key_Up)
+                                pane.keyboardCell(0, -1);
+                            else if (event.key === Qt.Key_Down)
+                                pane.keyboardCell(0, 1);
+                            else
+                                return;
+                            event.accepted = true;
+                            return;
+                        }
                         if (event.key === Qt.Key_Left)
                             contentX -= 32;
                         else if (event.key === Qt.Key_Right)
@@ -354,12 +563,13 @@ Item {
                         pane.clampView();
                         event.accepted = true;
                     }
+                    Accessible.name: qsTr("Поле сада. Стрелки — прокрутка, Shift и стрелки — выбор клетки, Enter — действие, Escape — отмена.")
                     Loader {
                         id: worldLoader
                         objectName: "gardenWorld"
                         x: Math.max(0, (viewport.width - (pane.scene.width || 0) * pane.zoom) / 2)
                         y: Math.max(0, (viewport.height - (pane.scene.height || 0) * pane.zoom) / 2)
-                        active: pane.active && pane.backend.garden.enabled && pane.board.ready
+                        active: pane.active && pane.backend.garden.enabled && pane.board.ready && !pane.hideArchiveField
                         sourceComponent: Item {
                             id: world
                             width: pane.scene.width || 0
@@ -396,14 +606,12 @@ Item {
                                         cells = pane.preview.cells;
                                     else if (pane.selected.id && pane.selected.placed)
                                         cells = pane.selected.offsets.map(p => ({
-                                            x: pane.selected.x + p[0],
-                                            y: pane.selected.y + p[1]
-                                        }));
+                                                    x: pane.selected.x + p[0],
+                                                    y: pane.selected.y + p[1]
+                                                }));
                                     else if (pane.hover.valid)
                                         cells = [pane.hover];
-                                    ctx.strokeStyle = pane.preview.error
-                                            ? pane.appearance.colors.warning :
-                                              pane.appearance.colors.accent;
+                                    ctx.strokeStyle = pane.preview.error ? pane.appearance.colors.warning : pane.appearance.colors.accent;
                                     ctx.fillStyle = pane.preview.error ? "#55cc5555" : "#4477bb77";
                                     ctx.lineWidth = 2;
                                     for (const cell of cells) {
@@ -423,7 +631,7 @@ Item {
                             MouseArea {
                                 objectName: "gardenFieldMouse"
                                 anchors.fill: parent
-                                enabled: pane.writable
+                                enabled: pane.board.ready
                                 hoverEnabled: true
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 onPositionChanged: mouse => {
@@ -443,7 +651,7 @@ Item {
             Loader {
                 Layout.preferredWidth: pane.appearance.dp(290)
                 Layout.fillHeight: true
-                visible: !pane.narrow && pane.board.ready
+                visible: !pane.narrow && pane.board.ready && !pane.hideArchiveField
                 active: visible && pane.active
                 sourceComponent: panel
             }
@@ -457,6 +665,12 @@ Item {
         width: Math.min(pane.appearance.dp(340), parent.width - 24)
         height: parent.height
         modal: true
+        padding: pane.appearance.usesSharedStyle ? pane.appearance.dp(12) : 0
+        background: RitmControlBackground {
+            appearance: pane.appearance
+            kind: "dialog"
+            legacyColor: tools.palette.window
+        }
         contentItem: Loader {
             active: tools.visible
             sourceComponent: panel
@@ -470,30 +684,31 @@ Item {
                 Layout.fillWidth: true
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Монеты: %1 · Удобрение: %2").arg(pane.backend.garden.balance).arg(
-                              pane.board.fertilizer)
+                    text: qsTr("Монеты: %1 · Удобрение: %2").arg(pane.backend.garden.balance).arg(pane.board.fertilizer)
                     wrapMode: Text.Wrap
                 }
-                ToolButton {
+                UiTool {
                     objectName: "gardenProgressButton"
                     text: qsTr("Прогресс")
                     onClicked: progress.open()
                 }
             }
             RowLayout {
-                Button {
+                UiButton {
                     objectName: "gardenShopTab"
+                    visible: !pane.viewingArchive
                     text: qsTr("Магазин")
-                    highlighted: pane.tab === "shop"
+                    highlighted: pane.shopVisible
                     onClicked: pane.tab = "shop"
                 }
-                Button {
+                UiButton {
                     objectName: "gardenInventoryTab"
+                    visible: !pane.viewingArchive
                     text: qsTr("Инвентарь")
                     highlighted: pane.tab === "inventory"
                     onClicked: pane.tab = "inventory"
                 }
-                Button {
+                UiButton {
                     visible: pane.narrow
                     text: "×"
                     onClicked: tools.close()
@@ -516,39 +731,39 @@ Item {
                         wrapMode: Text.Wrap
                     }
                     Label {
-                        text: pane.selected.growing ? qsTr("Стадия %1 / 4").arg(
-                                                          pane.selected.stage) : qsTr("Украшение")
+                        text: pane.selected.growing ? qsTr("Стадия %1 / 4").arg(pane.selected.stage) : qsTr("Украшение")
                     }
                     Flow {
                         Layout.fillWidth: true
+                        visible: !pane.viewingArchive
                         spacing: pane.appearance.dp(4)
-                        Button {
+                        UiButton {
                             objectName: "gardenMove"
                             text: pane.selected.placed ? qsTr("Переместить") : qsTr("Разместить")
                             enabled: pane.writable
                             onClicked: pane.beginPlacement()
                         }
-                        Button {
+                        UiButton {
                             objectName: "gardenStash"
                             text: qsTr("В инвентарь")
                             visible: !!pane.selected.placed
                             enabled: pane.writable
                             onClicked: pane.backend.gardenCommand({
-                                                                      action: "stash",
-                                                                      id: pane.selectedId
-                                                                  })
+                                action: "stash",
+                                id: pane.selectedId
+                            })
                         }
-                        Button {
+                        UiButton {
                             objectName: "gardenGrow"
                             text: qsTr("Удобрить · %1 ед.").arg(pane.selected.dose || 0)
                             visible: !!pane.selected.growing && pane.selected.stage < 4
                             enabled: pane.writable && !!pane.selected.canGrow
                             onClicked: pane.backend.gardenCommand({
-                                                                      action: "grow",
-                                                                      id: pane.selectedId
-                                                                  })
+                                action: "grow",
+                                id: pane.selectedId
+                            })
                         }
-                        Button {
+                        UiButton {
                             objectName: "gardenSell"
                             text: qsTr("Продать · %1").arg(pane.selected.refund || 0)
                             visible: !!pane.selected.growing
@@ -563,7 +778,7 @@ Item {
                     }
                     Label {
                         Layout.fillWidth: true
-                        visible: !!pane.selected.growing && !!pane.selected.growReason
+                        visible: !pane.viewingArchive && !!pane.selected.growing && !!pane.selected.growReason
                         text: pane.selected.growReason || ""
                         wrapMode: Text.Wrap
                     }
@@ -579,7 +794,7 @@ Item {
                     width: listScroll.availableWidth
                     spacing: pane.appearance.dp(8)
                     Repeater {
-                        model: pane.tab === "shop" ? pane.board.catalog : pane.board.items
+                        model: pane.shopVisible ? pane.board.catalog : pane.board.items
                         delegate: Rectangle {
                             id: card
                             required property var modelData
@@ -607,47 +822,26 @@ Item {
                                     }
                                     Label {
                                         Layout.fillWidth: true
-                                        text: pane.tab === "shop" ? qsTr("%1 монет · %2 кл.").arg(
-                                                                        card.modelData.price).arg(
-                                                                        card.modelData.cells) :
-                                                                    card.modelData.growing ? qsTr(
-                                                                                                 "Стадия %1/4 · %2").arg(
-                                                                                                 card.modelData.stage).arg(
-                                                                                                 card.modelData.placed
-                                                                                                 ? qsTr("На поле") :
-                                                                                                   qsTr("В запасе")) :
-                                                                                             card.modelData.placed
-                                                                                             ? qsTr("На поле") :
-                                                                                               qsTr("В запасе")
+                                        text: pane.shopVisible ? qsTr("%1 монет · %2 кл.").arg(card.modelData.price).arg(card.modelData.cells) : card.modelData.growing ? qsTr("Стадия %1/4 · %2").arg(card.modelData.stage).arg(card.modelData.placed ? qsTr("На поле") : qsTr("В запасе")) : card.modelData.placed ? qsTr("На поле") : qsTr("В запасе")
                                         wrapMode: Text.Wrap
                                     }
                                     Label {
                                         Layout.fillWidth: true
-                                        visible: pane.tab === "shop"
-                                        text: pane.tab === "shop" ? (card.modelData.growing ? qsTr(
-                                                                                                  "Побег 1/4 · ") :
-                                                                                              "") + card.modelData.terrain :
-                                                                    ""
+                                        visible: pane.shopVisible
+                                        text: pane.shopVisible ? (card.modelData.growing ? qsTr("Побег 1/4 · ") : "") + card.modelData.terrain : ""
                                         wrapMode: Text.Wrap
                                         font.pixelSize: pane.appearance.dp(12)
                                     }
-                                    Button {
-                                        objectName: pane.tab === "shop" ? "gardenBuy_"
-                                                                          + card.modelData.kind :
-                                                                          "gardenChoose_"
-                                                                          + card.modelData.id
-                                        text: pane.tab === "shop" ? (card.modelData.canBuy ? qsTr(
-                                                                                                 "Купить") :
-                                                                                             qsTr("Не хватает монет")) :
-                                                                    qsTr("Выбрать")
-                                        enabled: pane.writable && (pane.tab !== "shop" || !
-                                                                   !card.modelData.canBuy)
+                                    UiButton {
+                                        objectName: pane.shopVisible ? "gardenBuy_" + card.modelData.kind : "gardenChoose_" + card.modelData.id
+                                        text: pane.shopVisible ? (card.modelData.canBuy ? qsTr("Купить") : qsTr("Не хватает монет")) : qsTr("Выбрать")
+                                        enabled: pane.board.ready && pane.canNavigate && (!pane.shopVisible || !!card.modelData.canBuy)
                                         onClicked: {
-                                            if (pane.tab === "shop")
+                                            if (pane.shopVisible)
                                                 pane.backend.gardenCommand({
-                                                                               action: "buy",
-                                                                               kind: card.modelData.kind
-                                                                           });
+                                                    action: "buy",
+                                                    kind: card.modelData.kind
+                                                });
                                             else
                                                 pane.chooseItem(card.modelData.id);
                                         }
@@ -658,17 +852,17 @@ Item {
                     }
                     Label {
                         Layout.fillWidth: true
-                        visible: pane.tab === "inventory" && !pane.board.items.length
-                        text: qsTr("Предметов пока нет. Купите побег в магазине.")
+                        visible: !pane.shopVisible && !pane.board.items.length
+                        text: pane.viewingArchive ? qsTr("В этом месяце предметов нет.") : qsTr("Предметов пока нет. Купите побег в магазине.")
                         wrapMode: Text.Wrap
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: pane.tab === "shop"
+                        visible: pane.shopVisible
                         Label {
                             text: qsTr("Удобрение · 10 монет за единицу")
                         }
-                        TextField {
+                        UiField {
                             id: fertilizer
                             objectName: "gardenFertilizerQuantity"
                             Layout.fillWidth: true
@@ -685,7 +879,7 @@ Item {
                             }
                             text: qsTr("Всего: %1 монет").arg(quote.cost)
                         }
-                        Button {
+                        UiButton {
                             objectName: "gardenBuyFertilizer"
                             readonly property var quote: {
                                 const revision = pane.board.revision;
@@ -694,66 +888,30 @@ Item {
                             text: qsTr("Купить удобрение")
                             enabled: pane.writable && quote.canBuy
                             onClicked: pane.backend.gardenCommand({
-                                                                      action: "buy_fertilizer",
-                                                                      quantity: quote.quantity
-                                                                  })
+                                action: "buy_fertilizer",
+                                quantity: quote.quantity
+                            })
                         }
                     }
                 }
             }
         }
     }
-    Dialog {
-        id: progress
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        title: qsTr("Прогресс сада")
-        width: Math.min(pane.appearance.dp(460), parent.width - 32)
-        height: Math.min(pane.appearance.dp(420), parent.height - 32)
-        modal: true
-        contentItem: ScrollView {
-            id: progressScroll
-            contentWidth: availableWidth
-            clip: true
-            ColumnLayout {
-                width: progressScroll.availableWidth
-                spacing: pane.appearance.dp(12)
-                Label {
-                    objectName: "gardenWorkProgress"
-                    Layout.fillWidth: true
-                    text: qsTr("Выполнено главных задач: %1. Оплачено часов: %2.").arg(
-                              pane.backend.garden.roots).arg(pane.backend.garden.paidHours)
-                    wrapMode: Text.Wrap
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: pane.backend.garden.welcomed ? qsTr(
-                                                             "Знакомство с садом: получено 100 монет.") :
-                                                         qsTr("Первое включение: 100 монет.")
-                    wrapMode: Text.Wrap
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: pane.backend.garden.firstTask ? qsTr(
-                                                              "Первая новая задача: получено 300 монет.") :
-                                                          qsTr("Первая новая задача после включения: 300 монет.")
-                    wrapMode: Text.Wrap
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: qsTr(
-                              "Космос — 30 оплаченных часов. Джунгли — 15 выполненных главных задач. Открытые темы сохраняются при выключении сада.")
-                    wrapMode: Text.Wrap
-                }
-            }
-        }
-        footer: Button {
-            objectName: "closeGardenProgress"
-            text: qsTr("Закрыть")
-            onClicked: progress.close()
-        }
+    Dialogs.FileDialog {
+        id: exportFile
+        objectName: "gardenExportFile"
+        property string token: ""
+        property string month: ""
+        fileMode: Dialogs.FileDialog.SaveFile
+        onAccepted: pane.backend.exportGarden(selectedFile, token)
+        onRejected: pane.backend.cancelGardenExport(token)
     }
-    Dialog {
+    GardenProgress {
+        id: progress
+        backend: pane.backend
+        appearance: pane.appearance
+    }
+    UiDialog {
         id: sale
         property string itemId: ""
         property string itemTitle: ""
@@ -765,28 +923,26 @@ Item {
         title: qsTr("Продать растение?")
         modal: true
         contentItem: Label {
-            text: qsTr(
-                      "«%1»: вернётся %2 монет — половина цены растения. Потраченное удобрение не возвращается.").arg(
-                      sale.itemTitle).arg(sale.refund)
+            text: qsTr("«%1»: вернётся %2 монет — половина цены растения. Потраченное удобрение не возвращается.").arg(sale.itemTitle).arg(sale.refund)
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
         }
         footer: RowLayout {
-            Button {
+            UiButton {
                 objectName: "gardenCancelSale"
                 text: qsTr("Отмена")
                 enabled: !pane.backend.busy
                 onClicked: sale.close()
             }
-            Button {
+            UiButton {
                 objectName: "gardenConfirmSale"
                 text: qsTr("Продать")
                 enabled: pane.writable
                 onClicked: {
                     pane.backend.gardenCommand({
-                                                   action: "sell",
-                                                   id: sale.itemId
-                                               });
+                        action: "sell",
+                        id: sale.itemId
+                    });
                     sale.close();
                 }
             }

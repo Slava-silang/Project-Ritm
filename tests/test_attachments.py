@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from migration_support import drop_later_task_tables
 
 from ritm.application.tasks import TaskService
 from ritm.domain.tasks import ChecklistItem, Subtask, Task
@@ -85,6 +86,7 @@ def test_v6_profile_migrates_without_rewriting_task_or_focus(tmp_path):
         store.create_task(task)
         completed = store.list_completion_dates()
     with sqlite3.connect(path) as db:
+        drop_later_task_tables(db, 6)
         db.execute("DROP TABLE applied_proposals")
         db.execute("DROP TABLE mail_proposals")
         db.execute("DROP TABLE source_links")
@@ -140,6 +142,7 @@ def test_library_links_survive_restart_and_trash_without_copying(tmp_path):
         service.create_task(second)
         direct = attachments.copy_attachment(store, tmp_path, second.id, second.id, source)
     with sqlite3.connect(path) as db:
+        drop_later_task_tables(db, 7)
         db.execute("DROP TABLE applied_proposals")
         db.execute("DROP TABLE mail_proposals")
         db.execute("DROP TABLE source_links")

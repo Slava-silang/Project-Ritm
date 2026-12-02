@@ -7,6 +7,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from migration_support import drop_later_task_tables
 
 from ritm.application.tasks import TaskService
 from ritm.domain.calendar import WorkBlock
@@ -120,6 +121,7 @@ def test_cleanup_queue_survives_failure_and_migrates_v8(tmp_path, monkeypatch):
         saved = saved_attachment_path(tmp_path, entry)
         archive = UUID(TaskService(store).delete_node(task.id, task.id))
     with sqlite3.connect(path) as db:
+        drop_later_task_tables(db, 8)
         db.execute("DROP TABLE applied_proposals")
         db.execute("DROP TABLE mail_proposals")
         db.execute("DROP TABLE source_links")

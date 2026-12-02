@@ -270,3 +270,21 @@ def test_category_selection_preserves_id_even_with_equal_titles():
     assert select_category((first, second), "УЧЁБА") == first
     assert select_category((first,), "", str(first.id)) is None
     assert select_category((first,), "Работа", str(first.id)).title == "Работа"
+
+
+def test_current_regular_tasks_precede_deadlines_without_bypassing_filters():
+    regular = Task(title="Чтение")
+    later_regular = Task(title="Прогулка")
+    overdue = Task(title="Просрочено", deadline=NOW - timedelta(days=1))
+    plain = Task(title="Обычная")
+    completed = Task(title="Выполненный повтор", completed=True)
+    tasks = (overdue, plain, regular, completed, later_regular)
+    ids = {regular.id, later_regular.id, completed.id}
+    rows = query_tasks(tasks, now=NOW, state="all", regular_ids=ids)
+    assert [r.task for r in rows] == [regular, later_regular, overdue, plain, completed]
+    assert [r.group for r in rows[:2]] == ["Регулярные", "Регулярные"]
+    assert rows[-1].group == "Выполненные"
+    assert query_tasks(tasks, now=NOW, search="Обычная", regular_ids=ids)[0].task == plain
+    assert [r.task for r in query_tasks(tasks, now=NOW, state="completed", regular_ids=ids)] == [
+        completed
+    ]

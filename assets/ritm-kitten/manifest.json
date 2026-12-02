@@ -1,0 +1,296 @@
+{
+  "version": 1,
+  "character": "kitten",
+  "canvas_px": [
+    512,
+    512
+  ],
+  "anchor_px": [
+    256,
+    443
+  ],
+  "static_frames": {
+    "idle_1": "frames/idle_1/001.png",
+    "idle_2": "frames/idle_2/001.png",
+    "working": "frames/focus_loop/001.png",
+    "happy": "frames/happy/009.png"
+  },
+  "clips": {
+    "idle_1": {
+      "title": "Ожидание 1",
+      "loop": true,
+      "start_state": "idle_1",
+      "end_state": "idle_1",
+      "duration_ms": 2940,
+      "frames": [
+        {
+          "file": "frames/idle_1/001.png",
+          "ms": 1040
+        },
+        {
+          "file": "frames/idle_1/002.png",
+          "ms": 130
+        },
+        {
+          "file": "frames/idle_1/003.png",
+          "ms": 190
+        },
+        {
+          "file": "frames/idle_1/004.png",
+          "ms": 130
+        },
+        {
+          "file": "frames/idle_1/005.png",
+          "ms": 450
+        },
+        {
+          "file": "frames/idle_1/006.png",
+          "ms": 120
+        },
+        {
+          "file": "frames/idle_1/007.png",
+          "ms": 880
+        }
+      ]
+    },
+    "idle_2": {
+      "title": "Ожидание 2",
+      "loop": true,
+      "start_state": "idle_2",
+      "end_state": "idle_2",
+      "duration_ms": 2675,
+      "frames": [
+        {
+          "file": "frames/idle_2/001.png",
+          "ms": 760
+        },
+        {
+          "file": "frames/idle_2/002.png",
+          "ms": 155
+        },
+        {
+          "file": "frames/idle_2/003.png",
+          "ms": 190
+        },
+        {
+          "file": "frames/idle_2/004.png",
+          "ms": 235
+        },
+        {
+          "file": "frames/idle_2/005.png",
+          "ms": 190
+        },
+        {
+          "file": "frames/idle_2/006.png",
+          "ms": 155
+        },
+        {
+          "file": "frames/idle_2/007.png",
+          "ms": 990
+        }
+      ]
+    },
+    "idle_1_to_2": {
+      "title": "Ожидание 1 → 2",
+      "loop": false,
+      "start_state": "idle_1",
+      "end_state": "idle_2",
+      "duration_ms": 645,
+      "frames": [
+        {
+          "file": "frames/idle_1_to_2/001.png",
+          "ms": 75
+        },
+        {
+          "file": "frames/idle_1_to_2/002.png",
+          "ms": 65
+        },
+        {
+          "file": "frames/idle_1_to_2/003.png",
+          "ms": 95
+        },
+        {
+          "file": "frames/idle_1_to_2/004.png",
+          "ms": 105
+        },
+        {
+          "file": "frames/idle_1_to_2/005.png",
+          "ms": 65
+        },
+        {
+          "file": "frames/idle_1_to_2/006.png",
+          "ms": 240
+        }
+      ]
+    },
+    "idle_2_to_1": {
+      "title": "Ожидание 2 → 1",
+      "loop": false,
+      "start_state": "idle_2",
+      "end_state": "idle_1",
+      "duration_ms": 635,
+      "frames": [
+        {
+          "file": "frames/idle_2_to_1/001.png",
+          "ms": 85
+        },
+        {
+          "file": "frames/idle_2_to_1/002.png",
+          "ms": 65
+        },
+        {
+          "file": "frames/idle_2_to_1/003.png",
+          "ms": 95
+        },
+        {
+          "file": "frames/idle_2_to_1/004.png",
+          "ms": 75
+        },
+        {
+          "file": "frames/idle_2_to_1/005.png",
+          "ms": 95
+        },
+        {
+          "file": "frames/idle_2_to_1/006.png",
+          "ms": 220
+        }
+      ]
+    },
+    "focus_start": {
+      "title": "Начало фокуса",
+      "loop": false,
+      "start_state": "idle_1",
+      "end_state": "focus_loop",
+      "duration_ms": 505,
+      "frames": [
+        {
+          "file": "frames/focus_start/001.png",
+          "ms": 85
+        },
+        {
+          "file": "frames/focus_start/002.png",
+          "ms": 65
+        },
+        {
+          "file": "frames/focus_start/003.png",
+          "ms": 95
+        },
+        {
+          "file": "frames/focus_start/004.png",
+          "ms": 80
+        },
+        {
+          "file": "frames/focus_start/005.png",
+          "ms": 180
+        }
+      ]
+    },
+    "focus_loop": {
+      "title": "Работа в фокусе",
+      "loop": true,
+      "start_state": "focus_loop",
+      "end_state": "focus_loop",
+      "duration_ms": 2680,
+      "frames": [
+        {
+          "file": "frames/focus_loop/001.png",
+          "ms": 1380
+        },
+        {
+          "file": "frames/focus_loop/002.png",
+          "ms": 160
+        },
+        {
+          "file": "frames/focus_loop/003.png",
+          "ms": 150
+        },
+        {
+          "file": "frames/focus_loop/004.png",
+          "ms": 170
+        },
+        {
+          "file": "frames/focus_loop/005.png",
+          "ms": 820
+        }
+      ]
+    },
+    "focus_end": {
+      "title": "Конец фокуса",
+      "loop": false,
+      "start_state": "focus_loop",
+      "end_state": "idle_1",
+      "duration_ms": 615,
+      "frames": [
+        {
+          "file": "frames/focus_end/001.png",
+          "ms": 85
+        },
+        {
+          "file": "frames/focus_end/002.png",
+          "ms": 115
+        },
+        {
+          "file": "frames/focus_end/003.png",
+          "ms": 85
+        },
+        {
+          "file": "frames/focus_end/004.png",
+          "ms": 100
+        },
+        {
+          "file": "frames/focus_end/005.png",
+          "ms": 230
+        }
+      ]
+    },
+    "happy": {
+      "title": "Радость",
+      "loop": false,
+      "start_state": "idle_1",
+      "end_state": "idle_1",
+      "duration_ms": 1070,
+      "frames": [
+        {
+          "file": "frames/happy/001.png",
+          "ms": 80
+        },
+        {
+          "file": "frames/happy/002.png",
+          "ms": 75
+        },
+        {
+          "file": "frames/happy/003.png",
+          "ms": 60
+        },
+        {
+          "file": "frames/happy/004.png",
+          "ms": 70
+        },
+        {
+          "file": "frames/happy/005.png",
+          "ms": 90
+        },
+        {
+          "file": "frames/happy/006.png",
+          "ms": 75
+        },
+        {
+          "file": "frames/happy/007.png",
+          "ms": 65
+        },
+        {
+          "file": "frames/happy/008.png",
+          "ms": 75
+        },
+        {
+          "file": "frames/happy/009.png",
+          "ms": 260
+        },
+        {
+          "file": "frames/happy/010.png",
+          "ms": 220
+        }
+      ]
+    }
+  }
+}

@@ -1,9 +1,10 @@
-"""Токены только в Secret Service либо памяти; регистрация не содержит секретов."""
+"""Токены в системном хранилище либо памяти; регистрация не содержит секретов."""
 
 import hashlib
 import json
 import math
 import os
+import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from uuid import UUID, uuid4
@@ -12,6 +13,13 @@ from ritm.integrations.chatgpt import ChatGPTError
 
 
 def protected_backend():
+    if sys.platform == "win32":
+        from keyring.backends.Windows import WinVaultKeyring
+
+        backend = WinVaultKeyring()
+        backend.persist = "local machine"
+        return backend
+
     import secretstorage
     from keyring.backends.SecretService import Keyring
     from keyring.errors import KeyringLocked
@@ -74,6 +82,7 @@ class CredentialVault:
                 stream.write(json.dumps(data).encode())
                 stream.flush()
                 os.fsync(stream.fileno())
+                stream.close()
                 os.replace(path, self.profile / "chatgpt-registration.json")
             finally:
                 path.unlink(missing_ok=True)

@@ -26,6 +26,9 @@ class CalendarService:
         task, nearby = self._store.update_work_block(block, expected=expected)
         return BlockChange(block, block_warnings(block, task, nearby))
 
+    def delete_event(self, expected: WorkBlock) -> None:
+        self._store.delete_calendar_event(expected)
+
     def planned_time(self, task_id: UUID) -> timedelta:
         return planned_duration(self._store.list_work_blocks(task_id=task_id))
 

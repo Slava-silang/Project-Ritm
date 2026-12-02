@@ -103,7 +103,10 @@ try:
         gui.idle()
         assert ended == ["work"]
         gui.screenshot(profile / "pomodoro-overtime.png")
-        assert gui.item("pomodoroPane").width() > window.width() - 100
+        assert (
+            gui.item("pomodoroPane").width()
+            > window.width() - window.property("sidebarWidth") - 100
+        )
         assert not gui.item("pomodoroPane").property("compact")
         gui.click("pomodoroBreakButton")
         assert not controller.focus

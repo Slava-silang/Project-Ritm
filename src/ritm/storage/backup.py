@@ -15,6 +15,7 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 from ritm.domain.calendar import from_instant_us
 from ritm.domain.weights import initialize_weights
 from ritm.storage.attachments import managed_attachment_path
+from ritm.storage.calendar_archive import CALENDAR_ARCHIVE_OBJECTS
 from ritm.storage.codec import decode_task
 from ritm.storage.profile_backup import (
     GARDEN,
@@ -30,6 +31,15 @@ from ritm.storage.profile_backup import (
 )
 from ritm.storage.profile_guard import ensure_profile_available
 from ritm.storage.sqlite import APPLICATION_ID, SCHEMA_VERSION, TaskStore
+from ritm.storage.sync_block_capture import BLOCK_CAPTURE_OBJECTS
+from ritm.storage.sync_capture import CAPTURE_OBJECTS
+from ritm.storage.sync_inbound import INBOUND_OBJECTS
+from ritm.storage.sync_intents import SYNC_OBJECTS, sanitize_sync_backup
+from ritm.storage.sync_lifecycle import LIFECYCLE_OBJECTS
+from ritm.storage.sync_outbox import OUTBOX_OBJECTS
+from ritm.storage.sync_prepared import PREPARED_OBJECTS
+from ritm.storage.sync_regular_capture import REGULAR_CAPTURE_OBJECTS, REGULAR_CAPTURE_SCHEMA_V18
+from ritm.storage.sync_snapshot import SNAPSHOT_OBJECTS
 
 DATABASE = "tasks.sqlite3"
 MANIFEST = "manifest.json"
@@ -65,6 +75,7 @@ def _write_profile_text(path: Path, content: str):
             stream.write(content.encode())
             stream.flush()
             os.fsync(stream.fileno())
+            stream.close()
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
@@ -150,6 +161,7 @@ def _create_backup(profile, folder, now, *, automatic_id=None):
         snapshot = directory / DATABASE
         has_garden = snapshot_databases(profile, directory)
         files = _file_paths(profile, _validate_database(snapshot))
+        sanitize_sync_backup(snapshot)
         files[DATABASE] = snapshot
         pair = None
         if has_garden:
@@ -249,6 +261,40 @@ def _validate_database(path: Path) -> dict[UUID, str]:
     with TaskStore(Path(":memory:")) as reference, closing(_sqlite(path, "ro")) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
         expected = [tuple(row) for row in schema(reference._db)]
+        if version < 25:
+            expected = [row for row in expected if row[0] not in LIFECYCLE_OBJECTS]
+        if version < 24:
+            expected = [row for row in expected if row[0] not in CALENDAR_ARCHIVE_OBJECTS]
+        if version < 23:
+            expected = [row for row in expected if row[0] not in INBOUND_OBJECTS]
+        if version < 22:
+            expected = [row for row in expected if row[0] not in BLOCK_CAPTURE_OBJECTS]
+        if version < 21:
+            expected = [row for row in expected if row[0] not in SNAPSHOT_OBJECTS]
+        if version < 20:
+            expected = [row for row in expected if row[0] not in PREPARED_OBJECTS]
+        if version == 18:
+            expected = [
+                (row[0], row[1], REGULAR_CAPTURE_SCHEMA_V18[0])
+                if row[0] == "sync_regular_changes"
+                else row
+                for row in expected
+                if row[0] != "sync_regular_roots"
+            ]
+        if version < 18:
+            expected = [row for row in expected if row[0] not in REGULAR_CAPTURE_OBJECTS]
+        if version < 17:
+            expected = [row for row in expected if row[0] not in CAPTURE_OBJECTS]
+        if version < 16:
+            expected = [row for row in expected if row[0] not in OUTBOX_OBJECTS]
+        if version < 15:
+            expected = [row for row in expected if row[0] not in SYNC_OBJECTS]
+        if version < 14:
+            expected = [
+                row
+                for row in expected
+                if row[0] not in ("recurrence_rules", "recurrence_occurrences")
+            ]
         if version < 13:
             expected = [row for row in expected if row[0] not in ("garden_source", "garden_events")]
         if version < 12:
@@ -263,7 +309,8 @@ def _validate_database(path: Path) -> dict[UUID, str]:
             expected = [row for row in expected if row[0] != "applied_proposals"]
         if (
             db.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID
-            or version not in (9, 10, 11, 12, SCHEMA_VERSION)
+            or version
+            not in (9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, SCHEMA_VERSION)
             or schema(db) != expected
             or db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
             or db.execute("PRAGMA foreign_key_check").fetchone() is not None
@@ -302,6 +349,7 @@ def _read_archive(source: Path, staging: Path, expected: str | None = None) -> t
                 if _transfer(origin, dest) != hashes[DATABASE]:
                     raise ValueError("Контрольная сумма базы не совпадает")
             files = _validate_database(staging / DATABASE)
+            sanitize_sync_backup(staging / DATABASE)
             has_garden = record["format"] == PAIR_FORMAT
             if has_garden:
                 with archive.open(GARDEN) as origin, (staging / GARDEN).open("xb") as dest:

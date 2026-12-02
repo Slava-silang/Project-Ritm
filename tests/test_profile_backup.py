@@ -27,6 +27,51 @@ from ritm.storage.sqlite import TaskStore
 NOW = datetime(2026, 11, 19, 10, tzinfo=UTC)
 
 
+@pytest.mark.parametrize("legacy", [False, True])
+def test_monthly_archive_backup_keeps_properties_wallet_and_payment_history(tmp_path, legacy):
+    seed(tmp_path)
+    with stores(tmp_path) as (_, garden, _):
+        if not legacy:
+            garden.execute(
+                uuid4(),
+                {"action": "favorite", "month": "2026-11", "enabled": True},
+                expected_revision=garden.snapshot().revision,
+            )
+            garden.rotate_month("2028-01")
+        expected = garden.archive_snapshot()
+        achievements = garden.achievement_snapshot()
+        ledger = garden.reward_snapshot()
+        source = garden.source_snapshot()
+    if legacy:
+        with sqlite3.connect(tmp_path / "garden.sqlite3") as db:
+            db.execute("DROP TABLE garden_favorites")
+            db.execute("PRAGMA user_version=6")
+    original = (tmp_path / "garden.sqlite3").read_bytes()
+    archive = backup.create_backup(tmp_path, tmp_path / "copies", NOW)
+    preview = backup.inspect_backup(archive)
+    assert (tmp_path / "garden.sqlite3").read_bytes() == original
+    with stores(tmp_path) as (_, garden, _):
+        if not legacy:
+            garden.execute(
+                uuid4(),
+                {"action": "favorite", "month": "2026-11", "enabled": False},
+                expected_revision=garden.snapshot().revision,
+            )
+        garden.rotate_month("2030-01")
+    backup.restore_backup(tmp_path, archive, preview["token"])
+    with stores(tmp_path) as (_, garden, service):
+        assert garden.archive_snapshot() == expected
+        assert garden.achievement_snapshot() == achievements
+        assert garden.reward_snapshot() == ledger
+        restored = garden.source_snapshot()
+        assert restored["identity"] != source["identity"]
+        assert restored["payments"] == source["payments"]
+        assert service.drain() == 0
+        assert garden.archive_snapshot() == expected
+        with pytest.raises(ValueError, match="восстановлен"):
+            garden.rotate_month("2030-01", expected_identity=source["identity"])
+
+
 @contextmanager
 def stores(profile):
     with (
@@ -557,6 +602,7 @@ def test_v5_binding_migration_preserves_wallet_claims_and_achievements(tmp_path)
     task = seed(tmp_path)
     expected = state(tmp_path)
     with sqlite3.connect(tmp_path / "garden.sqlite3") as db:
+        db.execute("DROP TABLE garden_favorites")
         db.execute("DROP TABLE garden_source_binding")
         db.execute("PRAGMA user_version=5")
     original = (tmp_path / "garden.sqlite3").read_bytes()
@@ -570,3 +616,115 @@ def test_v5_binding_migration_preserves_wallet_claims_and_achievements(tmp_path)
         service.drain()
         assert garden._binding_snapshot() == garden.source_snapshot()["identity"]
         assert garden.snapshot().balance == expected[1].balance
+
+
+def test_sync_binding_and_queue_excluded_from_paired_archive_only(tmp_path):
+    from ritm.storage.sync_intents import SyncBinding, SyncIntent
+    from ritm.storage.sync_outbox import SyncBase
+
+    task = seed(tmp_path)
+    binding = SyncBinding(owner_id=uuid4(), device_id=uuid4(), server_id=uuid4())
+    pending = SyncIntent(
+        id=uuid4(), target_kind="task", target_id=task.id, action="delete", payload=None
+    )
+    with TaskStore(tmp_path / "tasks.sqlite3") as store:
+        store.initialize_sync_binding(binding)
+        store.enqueue_sync_intent(pending)
+        expected_task = store.get_task(task.id)
+        frozen = store.freeze_sync_intent(
+            pending.id,
+            SyncBase(
+                server_id=binding.server_id,
+                target_kind="task",
+                target_id=task.id,
+                revision=4,
+                delete_epoch=2,
+            ),
+        )
+    archive = backup.create_backup(tmp_path, tmp_path / "copies", NOW)
+    with TaskStore(tmp_path / "tasks.sqlite3") as store:
+        assert (
+            store.get_sync_binding() == binding and store.list_sync_intents()[0].intent == pending
+        )
+    preview = backup.inspect_backup(archive)
+    backup.restore_backup(tmp_path, archive, preview["token"])
+    with TaskStore(tmp_path / "tasks.sqlite3") as store:
+        assert store.get_sync_binding() is None and not store.list_sync_intents()
+        assert store.get_task(task.id) == expected_task
+        if store.get_sync_binding() is None:
+            assert store.list_frozen_sync_requests() == ()
+        else:
+            assert store.get_frozen_sync_request(pending.id).raw == frozen.raw
+    assert profile_backup.validate_pair(tmp_path)
+
+
+def test_failed_pair_restore_keeps_live_sync_queue(tmp_path, monkeypatch):
+    from ritm.storage.sync_intents import SyncBinding, SyncIntent
+    from ritm.storage.sync_outbox import SyncBase
+
+    task = seed(tmp_path)
+    archive = backup.create_backup(tmp_path, tmp_path / "copies", NOW)
+    binding = SyncBinding(owner_id=uuid4(), device_id=uuid4(), server_id=uuid4())
+    pending = SyncIntent(
+        id=uuid4(), target_kind="task", target_id=task.id, action="delete", payload=None
+    )
+    with TaskStore(tmp_path / "tasks.sqlite3") as store:
+        store.initialize_sync_binding(binding)
+        store.configure_sync_task_capture(True, {task.id: "live"})
+        store.enqueue_sync_intent(pending)
+        from datetime import date
+
+        sample = Task(title="Synthetic regular rollback")
+        store.save_regular_task(
+            sample, None, interval=1, first=date(2026, 11, 27), today=date(2026, 11, 27)
+        )
+        expected_regular = store.list_sync_regular_changes()
+        expected_lineage = tuple(
+            tuple(row)
+            for row in store._db.execute("SELECT * FROM sync_regular_roots ORDER BY root_id")
+        )
+        expected_task = store.get_task(task.id)
+        frozen = store.freeze_sync_intent(
+            pending.id,
+            SyncBase(
+                server_id=binding.server_id,
+                target_kind="task",
+                target_id=task.id,
+                revision=4,
+                delete_epoch=2,
+            ),
+        )
+    original = profile_backup._publish_database
+    calls = []
+
+    def fail_once(source, destination):
+        calls.append(destination)
+        if len(calls) == 2:
+            raise OSError("synthetic failure")
+        return original(source, destination)
+
+    preview = backup.inspect_backup(archive)
+    with monkeypatch.context() as patch:
+        patch.setattr(profile_backup, "_publish_database", fail_once)
+        with pytest.raises(OSError):
+            backup.restore_backup(tmp_path, archive, preview["token"])
+    with TaskStore(tmp_path / "tasks.sqlite3") as store:
+        assert (
+            store.get_sync_binding() == binding and store.list_sync_intents()[0].intent == pending
+        )
+        assert store.get_task(task.id) == expected_task
+        assert store.is_sync_task_capture_enabled()
+        assert store.list_sync_regular_changes() == expected_regular
+        assert (
+            tuple(
+                tuple(row)
+                for row in store._db.execute("SELECT * FROM sync_regular_roots ORDER BY root_id")
+            )
+            == expected_lineage
+        )
+        assert store.get_sync_task_presence(task.id) == "live"
+        if store.get_sync_binding() is None:
+            assert store.list_frozen_sync_requests() == ()
+        else:
+            assert store.get_frozen_sync_request(pending.id).raw == frozen.raw
+    assert profile_backup.validate_pair(tmp_path)

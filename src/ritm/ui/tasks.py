@@ -4,13 +4,15 @@ import re
 import sqlite3
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from pathlib import Path
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfoNotFoundError
 
-from PySide6.QtCore import Property, QObject, QTimer, QTimeZone, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QStandardPaths, QTimer, QTimeZone, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
 from ritm.application.calendar import CalendarService
@@ -18,6 +20,7 @@ from ritm.application.garden_runtime import empty_view, sync_garden
 from ritm.application.tasks import TaskService
 from ritm.domain.calendar import from_instant_us, instant_us, planned_duration
 from ritm.domain.focus import focus_by_day
+from ritm.domain.garden_archive import view_month
 from ritm.domain.pomodoro import Pomodoro
 from ritm.domain.statistics import week_start, weekly_statistics
 from ritm.domain.task_list import is_overdue, query_tasks
@@ -51,6 +54,7 @@ from ritm.ui.calendar import (
     local_instant,
     shift_period,
 )
+from ritm.ui.garden_archive import archive_view, empty_archive
 from ritm.ui.garden_editor import editor_view, empty_editor, fertilizer_quote, placement_preview
 from ritm.ui.garden_scene import cell_at, garden_scene
 
@@ -94,6 +98,16 @@ def task_view(task: Task) -> dict:
             for child in task.subtasks
         ],
     }
+
+
+def repeat_day(value: str) -> date:
+    try:
+        result = date.fromisoformat(value)
+        if result.isoformat() != value:
+            raise ValueError
+        return result
+    except ValueError:
+        raise ValueError("Первый день повтора: ГГГГ-ММ-ДД") from None
 
 
 def parse_details(data: dict, current: Task | None = None) -> dict:
@@ -190,8 +204,13 @@ def focus_history_view(session, intervals, zone):
 
 
 def statistics_view(tasks, rows, completed, focus, anchor, now, zone):
-    week = weekly_statistics(tasks, completed, focus, anchor or now.astimezone(zone).date(), zone)
+    today = now.astimezone(zone).date()
+    week = weekly_statistics(tasks, completed, focus, anchor or today, zone)
+    current = (
+        week if week.start == week_start(today) else weekly_statistics(tasks, {}, {}, today, zone)
+    )
     last = week.end - timedelta(days=1)
+    current_last = current.end - timedelta(days=1)
     maximum = max(week.daily_focus, default=0)
     return {
         "start": week.start.isoformat(),
@@ -199,6 +218,12 @@ def statistics_view(tasks, rows, completed, focus, anchor, now, zone):
         "taskCount": week.task_count,
         "percent": float(week.progress or 0),
         "percentText": str(week.progress).replace(".", ",") if week.task_count else "",
+        "currentWeek": {
+            "period": f"{current.start:%d.%m} — {current_last:%d.%m}",
+            "taskCount": current.task_count,
+            "percent": float(current.progress or 0),
+            "percentText": str(current.progress).replace(".", ",") if current.task_count else "",
+        },
         "completedCount": week.completed_count,
         "undatedCount": week.undated_count,
         "overdueCount": sum(is_overdue(task, now) for task in tasks),
@@ -238,6 +263,7 @@ class TaskController(QObject):
     focusSettingsChanged = Signal()
     gardenChanged = Signal()
     gardenBoardChanged = Signal()
+    gardenArchiveChanged = Signal()
     gardenSceneChanged = Signal()
     gardenCommandDone = Signal(str)
     _gardenBoardReady = Signal(object)
@@ -284,9 +310,14 @@ class TaskController(QObject):
         self._garden_visible = False
         self._garden_wants_view = False
         self._garden_board = empty_editor()
+        self._garden_archive = empty_archive()
+        self._garden_view_month = ""  # Worker-owned, empty means follow the current plot.
+        self._garden_view_identity = None
         self._garden_scene = {}
         self._garden_preview_state = None
         self._garden_pending = None
+        self._garden_export_garden = None
+        self._garden_export_offer = None
         self._garden_graphics_error = ""
         self._garden_asset_cache = None
         self._garden_shape_key = None
@@ -318,7 +349,10 @@ class TaskController(QObject):
         self._ticker.start(1000)
         self._selected = ""
         self._busy = False
+        self._background = False
+        self._pending_action = None
         self._error = ""
+        self._regular_tasks = []
         self._closing = False
         self._ready.connect(self._finish)
         self._submit("refresh", {"startup": True, "automatic": automatic_backup})
@@ -358,6 +392,25 @@ class TaskController(QObject):
     def gardenBoard(self):
         return self._garden_board
 
+    @Property("QVariantMap", notify=gardenArchiveChanged)
+    def gardenArchive(self):
+        return self._garden_archive
+
+    @Slot(str)
+    def setGardenMonth(self, month):
+        if not self._garden_pending:
+            self._submit("garden_month", {"month": month})
+
+    @Slot(bool)
+    def setGardenFavorite(self, enabled):
+        self.gardenCommand(
+            {
+                "action": "favorite",
+                "month": self._garden_archive["selectedMonth"],
+                "enabled": enabled,
+            }
+        )
+
     @Property("QVariantMap", notify=gardenSceneChanged)
     def gardenScene(self):
         return self._garden_scene
@@ -365,6 +418,56 @@ class TaskController(QObject):
     @Property(bool, notify=stateChanged)
     def gardenCommandPending(self):
         return self._garden_pending is not None
+
+    @Slot(str, result="QVariantMap")
+    def prepareGardenExport(self, kind):
+        if kind not in ("html", "png") or self.busy or self._closing or self._garden_pending:
+            return {}
+        garden = self._garden_export_garden
+        if garden is None:
+            return {}
+        token = str(uuid4())
+        self._garden_export_offer = {"token": token, "kind": kind, "garden": garden}
+        folder = Path(
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+        )
+        if not folder.is_dir():
+            folder = Path.home()
+        return {
+            "token": token,
+            "month": garden.month,
+            "file": QUrl.fromLocalFile(str(folder / f"ritm-garden-{garden.month}.{kind}")),
+        }
+
+    @Slot(str)
+    def cancelGardenExport(self, token):
+        if self._garden_export_offer and self._garden_export_offer["token"] == token:
+            self._garden_export_offer = None
+
+    @Slot(QUrl, str)
+    def exportGarden(self, url, token):
+        if self._closing:
+            return
+        if self.busy or self._garden_pending:
+            self._error = "Дождитесь завершения текущего действия и повторите экспорт."
+            self.stateChanged.emit()
+            return
+        offer = self._garden_export_offer
+        if not offer or offer["token"] != token:
+            return
+        if not url.isLocalFile() or url.hasQuery() or url.hasFragment():
+            self._error = "Выберите локальный файл для сохранения сада."
+            self.stateChanged.emit()
+            return
+        self._submit(
+            "garden_export",
+            {
+                "garden": offer["garden"],
+                "kind": offer["kind"],
+                "path": url.toLocalFile(),
+            },
+        )
+        self._garden_export_offer = None
 
     @Slot(bool)
     def setGardenVisible(self, visible):
@@ -397,15 +500,18 @@ class TaskController(QObject):
 
     @Slot("QVariantMap")
     def gardenCommand(self, command):
-        if self._busy or self._closing or self._garden_pending is not None:
+        if self.busy or self._closing or self._garden_pending is not None:
             return
         if not self._garden_board["ready"]:
+            return
+        if self._garden_board["readOnly"] and command.get("action") != "favorite":
             return
         self._garden_pending = {
             "operation": str(uuid4()),
             "command": dict(command),
             "revision": self._garden_board["revision"],
             "identity": self._garden_board["identity"],
+            "month": self._garden_board["month"],
         }
         self._submit("garden_command", dict(self._garden_pending))
 
@@ -417,15 +523,34 @@ class TaskController(QObject):
     @Slot(object)
     def _set_garden_board(self, payload):
         self._garden_preview_state = payload["snapshot"]
-        if self._garden_board != payload["board"]:
+        self._garden_export_garden = payload.get("export")
+        metadata = payload.get("archive", empty_archive())
+        board_changed = self._garden_board != payload["board"]
+        archive_changed = self._garden_archive != metadata
+        if board_changed:
             self._garden_board = payload["board"]
+        if archive_changed:
+            self._garden_archive = metadata
+            self.gardenArchiveChanged.emit()
+        if board_changed:
             self.gardenBoardChanged.emit()
         if self._garden_scene != payload["scene"]:
             self._garden_scene = payload["scene"]
             self.gardenSceneChanged.emit()
 
-    def _prepare_garden_board(self, state, identity, summary):
-        payload = {"board": empty_editor(), "scene": {}, "snapshot": None}
+    def _prepare_garden_board(self, state, identity, summary, archive=None):
+        metadata = empty_archive()
+        read_only = False
+        if archive is not None:
+            if identity != self._garden_view_identity:
+                self._garden_view_month = ""
+                self._garden_view_identity = identity
+            metadata = archive_view(archive, self._garden_view_month)
+            selected = metadata["selectedMonth"]
+            read_only = selected != archive.current.garden.month
+            self._garden_view_month = selected if read_only else ""
+            state = replace(state, garden=view_month(archive, selected))
+        payload = {"board": empty_editor(), "scene": {}, "snapshot": None, "archive": metadata}
         if (
             self._garden_wants_view
             and not self._closing
@@ -442,9 +567,13 @@ class TaskController(QObject):
                     self._garden_scene_cache = garden_scene(state.garden, self._garden_asset_cache)
                     self._garden_shape_key = shape
                 payload = {
-                    "board": editor_view(state, identity, self._garden_asset_cache),
+                    "board": editor_view(
+                        state, identity, self._garden_asset_cache, read_only=read_only
+                    ),
                     "scene": self._garden_scene_cache,
-                    "snapshot": state,
+                    "snapshot": None if read_only else state,
+                    "archive": metadata,
+                    "export": state.garden,
                 }
             except Exception:
                 self._garden_graphics_error = (
@@ -469,6 +598,9 @@ class TaskController(QObject):
                     data["command"],
                     expected_revision=data["revision"],
                     expected_identity=data["identity"],
+                    expected_month=(data.get("month") or self._garden_view_month or None)
+                    if data["command"].get("action") != "favorite"
+                    else None,
                 )
             outcome, error = (
                 {"resolved": True, "itemId": str(result.item_id) if result.item_id else ""},
@@ -496,10 +628,13 @@ class TaskController(QObject):
             and not self._garden["error"]
             and self._focus_loaded
             and self._recovering is None
-            and active is not None
-            and active.running_since_us is not None
             and not self._closing
         )
+        # While idle, check the calendar at most once a minute. Confirmed live
+        # focus retains its five-second financial checkpoint cadence.
+        interval = 5000 if active is not None and active.running_since_us is not None else 60000
+        if self._garden_timer.interval() != interval:
+            self._garden_timer.setInterval(interval)
         if running and not self._garden_timer.isActive():
             self._garden_timer.start()
         elif not running:
@@ -511,7 +646,7 @@ class TaskController(QObject):
         self.gardenChanged.emit()
         self._update_garden_timer()
 
-    def _sync_garden(self, store, *, checkpoint=False, enabled=None):
+    def _sync_garden(self, store, *, checkpoint=False, enabled=None, month=None):
         try:
             state = sync_garden(
                 store,
@@ -522,6 +657,14 @@ class TaskController(QObject):
                 enabled=enabled,
                 with_state=self._garden_wants_view,
             )
+            if month is not None:
+                archive = state.get("_archive")
+                if archive is None:
+                    raise ValueError("Откройте сад перед выбором месяца.")
+                selected = month or archive.current.garden.month
+                view_month(archive, selected)
+                self._garden_view_month = selected
+                self._garden_view_identity = state["_identity"]
         except Exception as error:
             # Optional delivery must never misreport an already committed task as lost.
             try:
@@ -532,13 +675,17 @@ class TaskController(QObject):
                 **empty_view(),
                 **status,
                 "error": (
-                    str(error)
+                    "Недоступны данные часовых поясов. Обновите зависимости приложения "
+                    "командой uv sync --locked и перезапустите Ритм."
+                    if isinstance(error, ZoneInfoNotFoundError)
+                    else str(error)
                     if isinstance(error, ValueError)
                     else "Не удалось обновить сад. Проверьте папку профиля и повторите обновление."
                 ),
             }
         snapshot, identity = state.pop("_state", None), state.pop("_identity", None)
-        self._prepare_garden_board(snapshot, identity, state)
+        archive = state.pop("_archive", None)
+        self._prepare_garden_board(snapshot, identity, state, archive)
         self._gardenReady.emit(state)
         return state
 
@@ -800,6 +947,10 @@ class TaskController(QObject):
     def changeBlock(self, fields):
         self._submit("block_change", dict(fields))
 
+    @Slot("QVariantMap")
+    def deleteEvent(self, fields):
+        self._submit("event_delete", dict(fields))
+
     @Property("QVariantList", notify=listChanged)
     def tasks(self):
         return self._visible
@@ -855,6 +1006,7 @@ class TaskController(QObject):
             state=self._state,
             category_id=UUID(self._category) if self._category not in ("", "none") else None,
             uncategorized=self._category == "none",
+            regular_ids={UUID(row["id"]) for row in self._rows if row.get("repeatDays")},
         )
         by_id = {row["id"]: row for row in self._rows}
         visible = [
@@ -878,7 +1030,8 @@ class TaskController(QObject):
 
     @Property(bool, notify=stateChanged)
     def busy(self):
-        return self._busy
+        # Worker serialization is separate from blocking user-facing controls.
+        return self._pending_action is not None or (self._busy and not self._background)
 
     @Property(str, notify=stateChanged)
     def error(self):
@@ -886,10 +1039,14 @@ class TaskController(QObject):
 
     @Slot(str)
     def selectTask(self, identifier):
-        if not self._busy:
+        if not self.busy:
             self._selected = identifier
             self._update_listing()
             self.changed.emit()
+
+    @Property("QVariantList", notify=changed)
+    def regularTasks(self):
+        return self._regular_tasks
 
     @Slot(str, "QVariantMap")
     def saveTask(self, identifier, data):
@@ -966,8 +1123,9 @@ class TaskController(QObject):
         return self._appearance_error
 
     @Slot(str, int)
-    def saveAppearance(self, theme, scale):
-        self._submit("appearance", {"theme": theme, "scale": scale})
+    @Slot(str, int, str)
+    def saveAppearance(self, theme, scale, panel=None):
+        self._submit("appearance", {"theme": theme, "scale": scale, "panel": panel})
 
     @Property("QVariantMap", notify=backupsChanged)
     def backups(self):
@@ -1004,12 +1162,23 @@ class TaskController(QObject):
         self._submit("refresh", {})
 
     def _submit(self, action, data):
-        if self._busy or self._closing:
+        if self._closing:
+            return
+        background = action in ("pomodoro_tick", "garden_tick")
+        if self._busy:
+            if self._background and not background and self._pending_action is None:
+                self._pending_action = (action, data)
+                self._error, self._notice = "", ""
+                self.stateChanged.emit()
             return
         self._busy = True
-        if action not in ("pomodoro_tick", "garden_tick"):
+        self._background = background
+        if not background:
             self._error, self._notice = "", ""
-        self.stateChanged.emit()
+            self.stateChanged.emit()
+        self._enqueue(action, data)
+
+    def _enqueue(self, action, data):
         self._pool.submit(
             self._run,
             action,
@@ -1035,6 +1204,22 @@ class TaskController(QObject):
         focus_settings = None
         focus_settings_error = ""
         try:
+            if action == "garden_export":
+                from ritm.ui.garden_export import export_garden
+
+                try:
+                    export_garden(data["garden"], data["path"], data["kind"])
+                except (OSError, ValueError) as error:
+                    self._ready.emit(
+                        None,
+                        str(error)
+                        if isinstance(error, ValueError)
+                        else "Не удалось сохранить сад. Проверьте папку и свободное место.",
+                        action,
+                    )
+                else:
+                    self._ready.emit(None, "", action)
+                return
             if action == "focus_settings":
                 try:
                     saved = save_focus_settings(self._profile, data["pause_on_system"])
@@ -1063,9 +1248,19 @@ class TaskController(QObject):
                     previous = load_appearance(self._profile)
                 except ValueError:
                     previous = dict(DEFAULT)
-                if data["theme"] not in (*garden_state["themes"], "system", previous["theme"]):
+                available = (
+                    *garden_state["themes"],
+                    "system",
+                    "dusk",
+                    "space",
+                    "jungle",
+                    previous["theme"],
+                )
+                if data["theme"] not in available:
                     raise ValueError("Эта тема откроется за достижение сада.")
-                appearance_state = save_appearance(self._profile, data["theme"], data["scale"])
+                appearance_state = save_appearance(
+                    self._profile, data["theme"], data["scale"], data.get("panel")
+                )
                 self._ready.emit(appearance_state, "", action)
                 return
             if action in ("backup_folder", "create_backup", "inspect_backup", "restore_backup"):
@@ -1080,6 +1275,7 @@ class TaskController(QObject):
                     return
                 selected = ""
             with TaskStore(self._profile / "tasks.sqlite3", clock=self._clock) as store:
+                store.refresh_recurrences(self._clock().astimezone(self._zone).date())
                 service = TaskService(store)
                 if data.get("startup") or action == "restore_backup":
                     store.checkpoint_pomodoro(self._clock(), startup=True)
@@ -1088,14 +1284,17 @@ class TaskController(QObject):
                 if action == "garden_command":
                     self._run_garden_command(store, data)
                     return
-                if action in ("garden_settings", "garden_tick", "garden_view"):
+                if action in ("garden_settings", "garden_tick", "garden_view", "garden_month"):
                     state = self._sync_garden(
                         store,
-                        checkpoint=live_focus and action != "garden_view",
+                        checkpoint=live_focus and action not in ("garden_view", "garden_month"),
                         enabled=data["enabled"] if action == "garden_settings" else None,
+                        month=data["month"] if action == "garden_month" else None,
                     )
                     self._ready.emit(
-                        None, state["error"] if action == "garden_settings" else "", action
+                        None,
+                        state["error"] if action in ("garden_settings", "garden_month") else "",
+                        action,
                     )
                     return
                 if (
@@ -1203,6 +1402,20 @@ class TaskController(QObject):
                         store.change_focus(command, self._clock(), expected, recovered_end=end)
                     else:
                         store.change_focus(command, self._clock(), expected)
+                elif action == "event_delete":
+                    expected = store.get_work_block(UUID(data["id"]))
+                    if expected is None:
+                        raise KeyError(data["id"])
+                    if (
+                        expected.starts_at.isoformat() != data["expectedStart"]
+                        or expected.ends_at.isoformat() != data["expectedEnd"]
+                        or expected.title != data["expectedTitle"]
+                    ):
+                        raise ValueError(
+                            "Событие уже изменилось. Обновите календарь и повторите действие"
+                        )
+                    CalendarService(store).delete_event(expected)
+                    notice = "Событие удалено"
                 elif action in ("block_create", "block_change"):
                     expected = None
                     if action == "block_change":
@@ -1254,6 +1467,10 @@ class TaskController(QObject):
                     current = store.get_task(UUID(identifier)) if identifier else None
                     if identifier and current is None:
                         raise KeyError(identifier)
+                    if current and store.is_skipped_occurrence(current.id):
+                        raise ValueError(
+                            "Этот повтор уже заменён следующим. Откройте актуальную задачу."
+                        )
                     fields = parse_details(data["fields"], current)
                     new_category = None
                     if "category" in data["fields"]:
@@ -1270,11 +1487,41 @@ class TaskController(QObject):
                             else None
                         )
                         fields["category_id"] = category.id if category else None
-                    task = (
-                        service.edit_details(current.id, category=new_category, **fields)
-                        if current
-                        else service.create_task(Task(**fields), category=new_category)
+                    repeat = str(data["fields"].get("repeatDays", "")).strip()
+                    existing_repeat = store.recurrence_views().get(identifier, {})
+                    if "repeatDays" not in data["fields"]:
+                        repeat = existing_repeat.get("repeatDays", "")
+                    first = (
+                        repeat_day(
+                            str(
+                                data["fields"].get("repeatStart")
+                                or existing_repeat.get("repeatStart")
+                                or self._clock().astimezone(self._zone).date().isoformat()
+                            )
+                        )
+                        if repeat
+                        else None
                     )
+                    interval = (
+                        int(repeat) if repeat and repeat.isascii() and repeat.isdecimal() else None
+                    )
+                    if repeat and (interval is None or not 1 <= interval <= 36500):
+                        raise ValueError("Укажите интервал от 1 до 36500 дней")
+                    task = replace(current, **fields) if current else Task(**fields)
+                    if interval is not None or existing_repeat:
+                        store.save_regular_task(
+                            initialize_weights(task),
+                            new_category,
+                            interval=interval,
+                            first=first,
+                            today=self._clock().astimezone(self._zone).date(),
+                        )
+                    else:
+                        task = (
+                            service.edit_details(current.id, category=new_category, **fields)
+                            if current
+                            else service.create_task(task, category=new_category)
+                        )
                     selected = str(task.id)
                 elif action == "purge_trash":
                     store.purge_trash({UUID(identifier) for identifier in data["ids"]})
@@ -1330,6 +1577,7 @@ class TaskController(QObject):
                         }
                 pending_cleanup = len(store.pending_attachment_cleanup())
                 raw = store.list_tasks()
+                repeat_views = store.recurrence_views()
                 blocks = store.list_work_blocks()
                 source_urls = {}
                 for link in store.list_source_links():
@@ -1359,12 +1607,20 @@ class TaskController(QObject):
                     today=self._clock().astimezone(self._zone).date(),
                     zone=self._zone,
                     sources=source_urls,
+                    archived_titles=store.list_orphan_calendar_titles(),
                 )
                 categories = [{"id": str(x.id), "title": x.title} for x in store.list_categories()]
                 names = {x["id"]: x["title"] for x in categories}
+                regular_tasks = []
+                for identifier, values in repeat_views.items():
+                    entry = task_view(store.get_task(UUID(identifier)))
+                    regular_tasks.append(
+                        {**entry, **values, "category": names.get(entry["categoryId"], "")}
+                    )
                 rows = [
                     {
                         **task_view(task),
+                        **repeat_views.get(str(task.id), {}),
                         "sourceUrls": source_urls.get(("task", str(task.id)), []),
                         "category": names.get(str(task.category_id), ""),
                         "plannedText": planned[task.id],
@@ -1436,6 +1692,7 @@ class TaskController(QObject):
                     pomodoro_state,
                     focus_settings,
                     focus_settings_error,
+                    regular_tasks,
                 ),
                 "",
                 action,
@@ -1485,6 +1742,25 @@ class TaskController(QObject):
     def _finish(self, result, error, action):
         completed_before = {task.id for task in self._source if task.completed}
         if self._closing:
+            return
+        if action in ("pomodoro_tick", "garden_tick"):
+            if action == "pomodoro_tick" and result is not None:
+                self._pomodoro = result
+                self._update_pomodoro()
+            self._busy = False
+            self._background = False
+            if error:
+                self._error = error
+            pending, self._pending_action = self._pending_action, None
+            if pending is not None:
+                # No intermediate idle notification: queued work must finish before exit.
+                self._submit(*pending)
+            elif error:
+                self.stateChanged.emit()
+            self._update_garden_timer()
+            self._drain_system_pause()
+            if not self._busy and self._garden_wants_view != self._garden_visible:
+                self._submit("garden_view", {})
             return
         if action == "garden_command" and result is not None:
             if result["resolved"]:
@@ -1540,6 +1816,7 @@ class TaskController(QObject):
                 self._pomodoro,
                 focus_settings,
                 focus_settings_error,
+                self._regular_tasks,
             ) = result
             if focus_settings is not None:
                 self._pause_on_system = focus_settings
@@ -1595,6 +1872,9 @@ class TaskController(QObject):
         self._closing = True
         self._ticker.stop()
         self._garden_timer.stop()
+        if self._pending_action is not None:
+            pending, self._pending_action = self._pending_action, None
+            self._enqueue(*pending)
         # The final break checkpoint is queued behind any outstanding DB command.
         self._pool.submit(self._close_pomodoro).result()
         self._pool.shutdown(wait=True)

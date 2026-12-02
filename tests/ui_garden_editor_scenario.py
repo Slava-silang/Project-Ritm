@@ -44,6 +44,7 @@ ui_tasks.load_garden_assets = load
 controller = TaskController(profile, clock=lambda: now, zone=UTC)
 engine = load_window(controller)
 window = engine.rootObjects()[0]
+window.resize(1280, 820)
 gui = GuiHarness(app, window, controller)
 pane = gui.item("gardenPane")
 
@@ -134,6 +135,7 @@ try:
     assert not loads and not controller.gardenScene
     if mode == "edit":
         gui.click("gardenButton")
+        assert not pane.property("narrow")
         assert not gui.item("gardenWorld").property("active")
         assert not (profile / "garden.sqlite3").exists()
         gui.click("gardenEnabled")
@@ -236,12 +238,43 @@ try:
         gui.screenshot(profile / "garden-editor-drawer.png")
     elif mode == "reopen":
         opened()
-        assert controller.appearance == {"theme": "dark", "scale": 150}
+        assert controller.appearance == {"theme": "dark", "scale": 150, "panel": "left"}
         saved = snapshot().garden
         assert {item.kind for item in saved.items} == {"bench", "oak", "water_lily"}
         assert all(item.placed for item in saved.items) and saved.fertilizer == 0
         assert controller.gardenBoard["plantedCells"] == 5
         assert gui.item("gardenWorld").property("active")
+    elif mode == "keyboard":
+        opened()
+        item = buy("daisy")
+        choose(item)
+        gui.click("gardenMove")
+        viewport = gui.item("gardenViewport")
+        viewport.forceActiveFocus()
+        QTest.keyClick(window, Qt.Key.Key_Right, Qt.KeyboardModifier.ShiftModifier)
+        app.processEvents()
+        target = pane.property("hover")
+        assert target["valid"]
+        before = snapshot()
+        QTest.keyClick(window, Qt.Key.Key_Return)
+        idle()
+        planted = snapshot().garden.item(item)
+        assert (planted.x, planted.y) == (target["x"], target["y"])
+        assert snapshot().balance == before.balance
+        choose(item)
+        gui.click("gardenMove")
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        app.processEvents()
+        assert not pane.property("placingId")
+        assert snapshot().garden.item(item) == planted
+        # Buttons are activated through the keyboard too; sale still needs confirmation.
+        gui.item("gardenSell").forceActiveFocus()
+        QTest.keyClick(window, Qt.Key.Key_Space)
+        app.processEvents()
+        gui.item("gardenCancelSale").forceActiveFocus()
+        QTest.keyClick(window, Qt.Key.Key_Space)
+        idle()
+        assert snapshot().garden.item(item) == planted
     elif mode == "failures":
         opened()
         original = GardenStore.execute

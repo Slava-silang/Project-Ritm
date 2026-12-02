@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from gui_support import GuiHarness
+from PySide6.QtCore import QObject, QPoint
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
@@ -60,6 +61,28 @@ try:
         pet.toggleFocus()
         gui.idle()
         assert pet.state["mode"] == "working" and pet.state["phrase"]
+        # Реальный worker → player → QML компенсирует сдвиг кадров дракона.
+        sprite = pet.window.findChild(QObject, "companionImage")
+        origin = pet.window.position()
+        feet = []
+        pet._settings["reduce_motion"] = False
+        pet._animate(force=True)
+        for index, bottom in ((0, 443), (29, 435), (34, 443)):
+            pet._animation._start("focus_loop")
+            pet._animation.index = index
+            pet._frame_url = ""
+            pet._animate(force=True)
+            feet.append(sprite.y() + bottom * sprite.width() / 512)
+            assert pet.window.position() == origin
+        assert max(feet) - min(feet) < 0.01, feet
+        pet._settings["reduce_motion"] = True
+        pet._animate(force=True)
+        bubble = pet.window.findChild(QObject, "companionSpeechBubble")
+        speech = pet.window.findChild(QObject, "companionSpeechText")
+        assert bubble.property("visible")
+        assert speech.property("text") == pet.state["phrase"]
+        assert bubble.y() + bubble.height() < pet.window.findChild(QObject, "companionImage").y()
+        assert pet.window.mask().contains(QPoint(30, 30))
         window.hide()
         now[0] += timedelta(minutes=5)
         ticks[0] += 300
@@ -79,10 +102,8 @@ try:
             )
 
         first_frame = capture()
-        ratio = pet.window.devicePixelRatio()
-        sample = (round(40 * ratio), round(40 * ratio))
-        initial_pixel = first_frame.pixelColor(*sample).getRgb()
-        assert min(initial_pixel[:3]) > 230
+        assert not first_frame.isNull()
+        assert not pet.window.mask().contains(QPoint(2, 2))
         first_frame.save(str(profile / "pet-break.png"))
         pet.toggleFocus()
         gui.idle()
@@ -92,6 +113,8 @@ try:
         controller._update_focus()
         pet._react()
         assert pet.state["mode"] == "paused" and not pet.state["phrase"]
+        assert not bubble.property("visible")
+        assert not pet.window.mask().contains(QPoint(30, 30))
         ticks[0] += 40
         controller.setCompleted(str(task.subtasks[0].id), True)
         gui.idle()
@@ -99,9 +122,8 @@ try:
         assert pet.window.isVisible()
         happy_frame = capture()
         happy_frame.save(str(profile / "pet-happy.png"))
-        assert initial_pixel == happy_frame.pixelColor(*sample).getRgb(), (
-            "Картинка исчезла при обновлении подписи"
-        )
+        assert not happy_frame.isNull()
+        assert "/happy/" in pet.frameImage
         ticks[0] += 9
         pet._react()
         assert pet.state["mode"] == "paused"

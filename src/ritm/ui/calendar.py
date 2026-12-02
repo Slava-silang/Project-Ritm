@@ -104,15 +104,18 @@ def calendar_view(
     today: date,
     zone: tzinfo | None = None,
     sources: dict | None = None,
+    archived_titles: dict | None = None,
 ) -> dict:
     days = period_days(anchor, mode)
     by_id = {task.id: task for task in tasks}
     events = {}
     for block in blocks:
-        if block.task_id is not None and block.task_id not in by_id:
+        archived = (archived_titles or {}).get(block.id) if block.task_id not in by_id else None
+        if block.task_id is not None and block.task_id not in by_id and archived is None:
             continue
         task = by_id.get(block.task_id)
-        warnings = block_warnings(block, task, blocks)
+        warning_block = replace(block, task_id=None, title=archived) if archived else block
+        warnings = block_warnings(warning_block, task, blocks)
         messages = []
         if warnings.overlapping_ids:
             messages.append("Пересекается с другим блоком")
@@ -121,13 +124,14 @@ def calendar_view(
         events[block.id] = {
             "id": str(block.id),
             "taskId": str(task.id) if task is not None else "",
-            "kind": "block" if task is not None else "event",
-            "isEvent": task is None,
+            "kind": "archived_block" if archived else "block" if task is not None else "event",
+            "archived": archived is not None,
+            "isEvent": task is None and archived is None,
             "eventTitle": block.title,
             "sourceUrls": (sources or {}).get(
                 ("task", str(task.id)) if task else ("event", str(block.id)), []
             ),
-            "title": task.title if task is not None else block.title,
+            "title": task.title if task is not None else archived or block.title,
             "warning": " · ".join(messages),
             "duration": duration_text(block.duration),
             "startsAt": block.starts_at.isoformat(),
@@ -156,8 +160,9 @@ def calendar_view(
                     "day": day.isoformat(),
                     "offsetMinutes": (clipped_start - start) / timedelta(minutes=1),
                     "segmentMinutes": (clipped_end - clipped_start) / timedelta(minutes=1),
-                    "canMove": clipped_start == block.starts_at,
-                    "canResize": clipped_end == block.ends_at,
+                    "canMove": clipped_start == block.starts_at
+                    and not events[block.id]["archived"],
+                    "canResize": clipped_end == block.ends_at and not events[block.id]["archived"],
                 }
             )
         for task in tasks:
@@ -185,7 +190,7 @@ def calendar_view(
                 "selected": day == selected,
                 "inMonth": day.month == anchor.month,
                 "entries": entries,
-                "blockCount": sum(x["kind"] == "block" for x in entries),
+                "blockCount": sum(x["kind"] in ("block", "archived_block") for x in entries),
                 "eventCount": sum(x["kind"] == "event" for x in entries),
                 "deadlineCount": sum(x["kind"] == "deadline" for x in entries),
             }
@@ -216,7 +221,7 @@ def calendar_view(
     timeline = []
     lane_ends = []
     for entry in chosen["entries"]:
-        if entry["kind"] not in ("block", "event"):
+        if entry["kind"] not in ("block", "event", "archived_block"):
             continue
         start_minute = entry["offsetMinutes"]
         lane = next((i for i, end in enumerate(lane_ends) if end <= start_minute), len(lane_ends))

@@ -15,13 +15,28 @@ from ritm.domain.focus import FocusSession
 from ritm.domain.pomodoro import Pomodoro
 from ritm.domain.sources import SourceLink, SourceRef
 from ritm.domain.tasks import Category, ChecklistItem, Subtask, Task
+from ritm.integrations.sync_codec import BlockRecord
 from ritm.storage.attachments import Attachment
+from ritm.storage.calendar_archive import CALENDAR_ARCHIVE_SCHEMA, CalendarArchiveMixin
 from ritm.storage.codec import decode_task, encode_task
 from ritm.storage.garden_source import GardenSourceMixin, create_source
 from ritm.storage.profile_guard import connect_profile
+from ritm.storage.recurrence import RECURRENCE_SCHEMA, RecurrenceMixin
+from ritm.storage.sync_block_capture import BLOCK_CAPTURE_SCHEMA
+from ritm.storage.sync_capture import CAPTURE_SCHEMA, SyncCaptureMixin
+from ritm.storage.sync_inbound import INBOUND_SCHEMA, SyncInboundMixin
+from ritm.storage.sync_intents import SYNC_SCHEMA, SyncIntentMixin
+from ritm.storage.sync_lifecycle import LIFECYCLE_SCHEMA, SyncLifecycleMixin
+from ritm.storage.sync_merge import SyncMergeMixin
+from ritm.storage.sync_outbox import OUTBOX_SCHEMA, SyncOutboxMixin
+from ritm.storage.sync_prepare_loop import SyncPrepareLoopMixin
+from ritm.storage.sync_prepared import PREPARED_SCHEMA, SyncPreparedMixin
+from ritm.storage.sync_regular_capture import REGULAR_CAPTURE_SCHEMA, migrate_regular_capture
+from ritm.storage.sync_snapshot import SNAPSHOT_SCHEMA, SyncSnapshotMixin
+from ritm.storage.sync_source import SyncSourceMixin
 
 APPLICATION_ID = 0x5249544D
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 25
 SOURCE_SCHEMA = (
     "CREATE TABLE source_links (key TEXT PRIMARY KEY NOT NULL, fingerprint TEXT NOT NULL, "
     "url TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('task','event')), "
@@ -186,7 +201,21 @@ ATTACHMENT_OWNER = """
 """
 
 
-class TaskStore(GardenSourceMixin):
+class TaskStore(
+    SyncMergeMixin,
+    SyncLifecycleMixin,
+    CalendarArchiveMixin,
+    SyncInboundMixin,
+    SyncPrepareLoopMixin,
+    SyncSnapshotMixin,
+    SyncPreparedMixin,
+    SyncCaptureMixin,
+    SyncOutboxMixin,
+    SyncSourceMixin,
+    SyncIntentMixin,
+    RecurrenceMixin,
+    GardenSourceMixin,
+):
     def __init__(self, path: Path, *, clock: Callable[[], datetime] | None = None):
         self._clock = clock or (lambda: datetime.now(UTC))
         path = Path(path)
@@ -208,7 +237,7 @@ class TaskStore(GardenSourceMixin):
             if version == SCHEMA_VERSION and app_id == APPLICATION_ID:
                 self._db.commit()
                 return
-            if version in range(1, 13) and app_id == APPLICATION_ID:
+            if version in range(1, SCHEMA_VERSION) and app_id == APPLICATION_ID:
                 if version == 1:
                     self._db.execute(TRASH_SCHEMA)
                 if version < 3:
@@ -236,7 +265,54 @@ class TaskStore(GardenSourceMixin):
                 if version < 12:
                     for statement in SOURCE_SCHEMA:
                         self._db.execute(statement)
-                create_source(self._db)
+                if version < 14:
+                    for statement in RECURRENCE_SCHEMA:
+                        self._db.execute(statement)
+                if version < 15:
+                    for statement in SYNC_SCHEMA:
+                        self._db.execute(statement)
+                if version < 16:
+                    for statement in OUTBOX_SCHEMA:
+                        self._db.execute(statement)
+                if version < 17:
+                    for statement in CAPTURE_SCHEMA:
+                        self._db.execute(statement)
+                if version < 18:
+                    for statement in REGULAR_CAPTURE_SCHEMA:
+                        self._db.execute(statement)
+                elif version < 19:
+                    migrate_regular_capture(self._db)
+                if version < 20:
+                    for statement in PREPARED_SCHEMA:
+                        self._db.execute(statement)
+                if version < 21:
+                    for statement in SNAPSHOT_SCHEMA:
+                        self._db.execute(statement)
+                if version < 22:
+                    for statement in BLOCK_CAPTURE_SCHEMA:
+                        self._db.execute(statement)
+                if version < 23:
+                    for statement in INBOUND_SCHEMA:
+                        self._db.execute(statement)
+                if version < 25:
+                    for statement in LIFECYCLE_SCHEMA:
+                        self._db.execute(statement)
+                    for row in self._db.execute("SELECT id FROM nodes WHERE kind=0").fetchall():
+                        self._remember_completion_claims(self.get_task(UUID(row[0])))
+                    for row in self._db.execute("SELECT before_json FROM trash").fetchall():
+                        self._remember_completion_claims(decode_task(row[0]))
+                    applied = self._read_sync_applied_snapshot()
+                    if applied is not None:
+                        self._remember_incoming_versions(applied)
+                        self._db.execute(
+                            "INSERT INTO sync_inbound_clock VALUES (1,?)",
+                            (instant_us(self._clock()),),
+                        )
+                if version < 24:
+                    for statement in CALENDAR_ARCHIVE_SCHEMA:
+                        self._db.execute(statement)
+                if version < 13:
+                    create_source(self._db)
                 self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 self._db.commit()
                 return
@@ -259,6 +335,28 @@ class TaskStore(GardenSourceMixin):
             self._db.execute(POMODORO_SCHEMA)
             for statement in SOURCE_SCHEMA:
                 self._db.execute(statement)
+            for statement in RECURRENCE_SCHEMA:
+                self._db.execute(statement)
+            for statement in SYNC_SCHEMA:
+                self._db.execute(statement)
+            for statement in OUTBOX_SCHEMA:
+                self._db.execute(statement)
+            for statement in CAPTURE_SCHEMA:
+                self._db.execute(statement)
+            for statement in REGULAR_CAPTURE_SCHEMA:
+                self._db.execute(statement)
+            for statement in PREPARED_SCHEMA:
+                self._db.execute(statement)
+            for statement in SNAPSHOT_SCHEMA:
+                self._db.execute(statement)
+            for statement in BLOCK_CAPTURE_SCHEMA:
+                self._db.execute(statement)
+            for statement in INBOUND_SCHEMA:
+                self._db.execute(statement)
+            for statement in CALENDAR_ARCHIVE_SCHEMA:
+                self._db.execute(statement)
+            for statement in LIFECYCLE_SCHEMA:
+                self._db.execute(statement)
             create_source(self._db)
             self._db.execute(f"PRAGMA application_id={APPLICATION_ID}")
             self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
@@ -278,14 +376,19 @@ class TaskStore(GardenSourceMixin):
 
     def save_category(self, category: Category):
         with self._db:
+            self._db.execute("BEGIN IMMEDIATE")
             self._write_category(category)
 
     def _write_category(self, category: Category):
+        before = self._db.execute(
+            "SELECT title FROM categories WHERE id=?", (str(category.id),)
+        ).fetchone()
         self._db.execute(
             "INSERT INTO categories VALUES (?,?) "
             "ON CONFLICT(id) DO UPDATE SET title=excluded.title",
             (str(category.id), category.title),
         )
+        self._capture_category_write(category, before[0] if before else None)
 
     def list_categories(self) -> tuple[Category, ...]:
         return tuple(
@@ -435,18 +538,7 @@ class TaskStore(GardenSourceMixin):
                         raise ValueError(
                             "Календарь изменился. Обновите предпросмотр перед подтверждением."
                         )
-                self._db.execute(
-                    "INSERT INTO work_blocks(id,task_id,starts_us,ends_us,title) "
-                    "VALUES (?,NULL,?,?,?) "
-                    "ON CONFLICT(id) DO UPDATE SET starts_us=excluded.starts_us,"
-                    "ends_us=excluded.ends_us,title=excluded.title",
-                    (
-                        str(block.id),
-                        instant_us(block.starts_at),
-                        instant_us(block.ends_at),
-                        block.title,
-                    ),
-                )
+                self._write_work_block(block, before=draft.before)
             revision = current_link.revision + 1 if current_link else 1
             self._db.execute(
                 "INSERT INTO source_links VALUES (?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET "
@@ -506,23 +598,17 @@ class TaskStore(GardenSourceMixin):
                 self.get_task(context.task.id) != context.task
                 or self.list_work_blocks(window_start=context.starts_at, window_end=context.ends_at)
                 != context.busy
-                or max(timedelta(), context.task.expected_duration - planned) != context.remaining
+                or (
+                    not context.manual
+                    and max(timedelta(), context.task.expected_duration - planned)
+                    != context.remaining
+                )
             ):
                 raise ValueError("Задача или занятость изменились. Сформируйте расписание заново.")
             if any(b.starts_at < self._clock() for b in draft.blocks):
                 raise ValueError("Начало блока уже прошло. Сформируйте расписание заново.")
             for block in draft.blocks:
-                self._db.execute(
-                    "INSERT INTO work_blocks(id,task_id,starts_us,ends_us,title) "
-                    "VALUES (?,?,?,?,?)",
-                    (
-                        str(block.id),
-                        str(block.task_id),
-                        instant_us(block.starts_at),
-                        instant_us(block.ends_at),
-                        "",
-                    ),
-                )
+                self._write_work_block(block)
             self._db.execute(
                 "INSERT INTO applied_proposals VALUES (?,?,?)",
                 (str(draft.id), draft.digest, str(context.task.id)),
@@ -536,7 +622,17 @@ class TaskStore(GardenSourceMixin):
         }
 
     def _write_task(self, task: Task, *, restore_root: bool = False, restore_event: bool = False):
-        before = self.get_task(task.id) if self._garden_subscribed() else None
+        if (
+            task.deadline is not None
+            and self._db.execute(
+                "SELECT 1 FROM recurrence_rules WHERE task_id=?", (str(task.id),)
+            ).fetchone()
+        ):
+            raise ValueError("У регулярной задачи нет дедлайна")
+        capture = self._sync_capture_active()
+        garden_subscribed = self._garden_subscribed()
+        before = self.get_task(task.id) if garden_subscribed or capture else None
+        regular_before = self._regular_source_record(before) if capture else None
         task_id = str(task.id)
         previous = self._db.execute(
             "SELECT completed FROM nodes WHERE id=? AND kind=0", (task_id,)
@@ -586,7 +682,9 @@ class TaskStore(GardenSourceMixin):
             self._save_child(child, task.id, position, 1, child.weight)
             for item_position, item in enumerate(child.items):
                 self._save_child(item, child.id, item_position, 2, None)
-        if self._garden_subscribed() and before != task:
+        if not restore_event:
+            self._remember_completion_claims(task)
+        if garden_subscribed and before != task:
             self._garden_event(
                 "task",
                 {
@@ -596,6 +694,11 @@ class TaskStore(GardenSourceMixin):
                     "restore": restore_root or restore_event,
                 },
                 self._clock(),
+            )
+
+        if capture:
+            self._capture_task_write(
+                before, task, restored=restore_root or restore_event, regular_before=regular_before
             )
 
     def _save_child(self, child, parent_id, position, kind, weight):
@@ -661,7 +764,11 @@ class TaskStore(GardenSourceMixin):
             self._db.execute("BEGIN")
             identifiers = [
                 UUID(row[0])
-                for row in self._db.execute("SELECT id FROM nodes WHERE kind=0 ORDER BY rowid")
+                for row in self._db.execute(
+                    "SELECT id FROM nodes WHERE kind=0 AND id NOT IN "
+                    "(SELECT task_id FROM recurrence_occurrences "
+                    "WHERE state IN ('waiting','skipped')) ORDER BY rowid"
+                )
             ]
             return tuple(self.get_task(identifier) for identifier in identifiers)
 
@@ -676,53 +783,73 @@ class TaskStore(GardenSourceMixin):
             raise ValueError("Время удаления должно содержать часовой пояс")
         with self._db:
             self._db.execute("BEGIN IMMEDIATE")
-            before = self.get_task(task_id)
-            if before is None:
-                raise KeyError(task_id)
-            candidates = [
-                (before, 0),
-                *((x, 1) for x in before.subtasks),
-                *((x, 2) for child in before.subtasks for x in child.items),
-            ]
-            node, kind = next(
-                ((x, level) for x, level in candidates if x.id == node_id), (None, None)
-            )
-            if node is None:
-                raise KeyError(node_id)
-            after = transform(before)
-            if (after is None) != (node_id == task_id):
-                raise ValueError("Изменение должно удалять только выбранный уровень")
-            if after is not None and (type(after) is not Task or after.id != before.id):
-                raise ValueError("Изменение не должно менять ID задачи")
-            identifier = str(uuid4())
+            return self._archive_node(task_id, node_id, transform, deleted_at)
+
+    def _archive_node(self, task_id, node_id, transform, deleted_at, *, restore_event=False):
+        """Owning archive path shared by local commands and an incoming transaction."""
+        if not self._db.in_transaction or deleted_at.utcoffset() is None:
+            raise ValueError("Архивирование требует транзакцию и время с часовым поясом")
+        before = self.get_task(task_id)
+        if before is None:
+            raise KeyError(task_id)
+        candidates = [
+            (before, 0),
+            *((x, 1) for x in before.subtasks),
+            *((x, 2) for child in before.subtasks for x in child.items),
+        ]
+        node, kind = next(((x, level) for x, level in candidates if x.id == node_id), (None, None))
+        if node is None:
+            raise KeyError(node_id)
+        after = transform(before)
+        if (after is None) != (node_id == task_id):
+            raise ValueError("Изменение должно удалять только выбранный уровень")
+        if after is not None and (type(after) is not Task or after.id != before.id):
+            raise ValueError("Изменение не должно менять ID задачи")
+        identifier = str(uuid4())
+        self._db.execute(
+            "INSERT INTO trash VALUES (?,?,?,?,?,?,?,?)",
+            (
+                identifier,
+                str(task_id),
+                str(node_id),
+                node.title,
+                kind,
+                deleted_at.astimezone(UTC).isoformat(),
+                encode_task(before),
+                encode_task(after) if after is not None else None,
+            ),
+        )
+        if after is None:
+            self._capture_task_delete(before)
+            self._capture_task_blocks(before)
+            self._archive_linked_work_blocks(task_id, deleted_at)
+            # Restoring a deleted current template must not revive its series membership.
             self._db.execute(
-                "INSERT INTO trash VALUES (?,?,?,?,?,?,?,?)",
-                (
-                    identifier,
-                    str(task_id),
-                    str(node_id),
-                    node.title,
-                    kind,
-                    deleted_at.astimezone(UTC).isoformat(),
-                    encode_task(before),
-                    encode_task(after) if after is not None else None,
-                ),
+                "DELETE FROM recurrence_occurrences WHERE task_id=? AND EXISTS "
+                "(SELECT 1 FROM recurrence_rules WHERE task_id=?)",
+                (str(task_id), str(task_id)),
             )
-            if after is None:
-                self._db.execute("DELETE FROM nodes WHERE id=?", (str(task_id),))
-                self._garden_event(
-                    "task",
-                    {
-                        "id": str(task_id),
-                        "before": encode_task(before),
-                        "after": None,
-                        "restore": False,
-                    },
-                    deleted_at,
-                )
-            else:
-                self._write_task(after)
-            return identifier
+            self._db.execute("DELETE FROM recurrence_rules WHERE task_id=?", (str(task_id),))
+            self._db.execute(
+                "UPDATE recurrence_occurrences SET state='active' WHERE task_id=?",
+                (str(task_id),),
+            )
+            self._db.execute("DELETE FROM nodes WHERE id=?", (str(task_id),))
+            self._garden_event(
+                "task",
+                {
+                    "id": str(task_id),
+                    "before": encode_task(before),
+                    "after": None,
+                    "restore": restore_event,
+                },
+                deleted_at,
+            )
+        elif restore_event:
+            self._write_task(after, restore_event=True)
+        else:
+            self._write_task(after)
+        return identifier
 
     def list_trash(self) -> tuple[dict, ...]:
         return tuple(
@@ -856,6 +983,10 @@ class TaskStore(GardenSourceMixin):
             self._write_task(
                 restored, restore_root=current is None and entry["kind"] == 0, restore_event=True
             )
+            self._remember_completion_claims(restored)
+            if current is None and entry["kind"] == 0:
+                self._restore_linked_work_blocks(restored.id)
+                self._capture_task_blocks(restored, restored=True)
             self._db.execute("DELETE FROM trash WHERE id=?", (str(identifier),))
             return restored
 
@@ -870,7 +1001,10 @@ class TaskStore(GardenSourceMixin):
         end = instant_us(window_end) if window_end is not None else None
         if start is not None and end is not None and end <= start:
             raise ValueError("Конец периода должен быть позже начала")
-        conditions = ["(b.task_id IS NULL OR n.kind=0)"]
+        conditions = [
+            "(b.task_id IS NULL OR n.kind=0 OR o.block_id IS NOT NULL)",
+            "a.block_id IS NULL",
+        ]
         parameters = []
         if task_id is not None:
             conditions.append("b.task_id=?")
@@ -882,7 +1016,9 @@ class TaskStore(GardenSourceMixin):
             conditions.append("b.starts_us<?")
             parameters.append(end)
         rows = self._db.execute(
-            "SELECT b.* FROM work_blocks b LEFT JOIN nodes n ON n.id=b.task_id WHERE "
+            "SELECT b.* FROM work_blocks b LEFT JOIN nodes n ON n.id=b.task_id "
+            "LEFT JOIN work_block_archive a ON a.block_id=b.id "
+            "LEFT JOIN calendar_orphans o ON o.block_id=b.id WHERE "
             + " AND ".join(conditions)
             + " ORDER BY b.starts_us,b.id",
             parameters,
@@ -902,7 +1038,10 @@ class TaskStore(GardenSourceMixin):
     def get_work_block(self, identifier: UUID) -> WorkBlock | None:
         row = self._db.execute(
             "SELECT b.* FROM work_blocks b LEFT JOIN nodes n ON n.id=b.task_id "
-            "WHERE b.id=? AND (b.task_id IS NULL OR n.kind=0)",
+            "LEFT JOIN work_block_archive a ON a.block_id=b.id "
+            "LEFT JOIN calendar_orphans o ON o.block_id=b.id "
+            "WHERE b.id=? AND (b.task_id IS NULL OR n.kind=0 OR o.block_id IS NOT NULL) "
+            "AND a.block_id IS NULL",
             (str(identifier),),
         ).fetchone()
         return self._read_work_block(row) if row is not None else None
@@ -914,11 +1053,11 @@ class TaskStore(GardenSourceMixin):
         nearby = self.list_work_blocks(window_start=block.starts_at, window_end=block.ends_at)
         return task, nearby
 
-    def create_work_block(self, block: WorkBlock) -> tuple[Task | None, tuple[WorkBlock, ...]]:
-        with self._db:
-            self._db.execute("BEGIN IMMEDIATE")
-            if block.task_id is not None and self.get_task(block.task_id) is None:
-                raise KeyError(block.task_id)
+    def _write_work_block(self, block: WorkBlock, *, before: WorkBlock | None = None):
+        """One owning write path for manual, schedule and mail event proposals."""
+        if not self._db.in_transaction:
+            raise ValueError("Календарь нужно изменять внутри общей транзакции")
+        if before is None:
             self._db.execute(
                 "INSERT INTO work_blocks(id,task_id,starts_us,ends_us,title) VALUES (?,?,?,?,?)",
                 (
@@ -929,6 +1068,29 @@ class TaskStore(GardenSourceMixin):
                     block.title,
                 ),
             )
+        else:
+            if block.id != before.id or block.task_id != before.task_id:
+                raise ValueError("Изменение блока должно сохранять его ID и связь с задачей")
+            self._db.execute(
+                "UPDATE work_blocks SET starts_us=?,ends_us=?,title=? WHERE id=?",
+                (
+                    instant_us(block.starts_at),
+                    instant_us(block.ends_at),
+                    block.title,
+                    str(block.id),
+                ),
+            )
+
+        self._capture_block_change(
+            BlockRecord(block=before) if before else None, BlockRecord(block=block)
+        )
+
+    def create_work_block(self, block: WorkBlock) -> tuple[Task | None, tuple[WorkBlock, ...]]:
+        with self._db:
+            self._db.execute("BEGIN IMMEDIATE")
+            if block.task_id is not None and self.get_task(block.task_id) is None:
+                raise KeyError(block.task_id)
+            self._write_work_block(block)
             return self._block_context(block)
 
     def update_work_block(
@@ -943,16 +1105,22 @@ class TaskStore(GardenSourceMixin):
                 raise ValueError("Блок уже изменился. Обновите календарь и повторите действие")
             if current.task_id != block.task_id:
                 raise ValueError("Перенос времени не должен менять задачу рабочего блока")
-            self._db.execute(
-                "UPDATE work_blocks SET starts_us=?,ends_us=?,title=? WHERE id=?",
-                (
-                    instant_us(block.starts_at),
-                    instant_us(block.ends_at),
-                    block.title,
-                    str(block.id),
-                ),
-            )
+            self._write_work_block(block, before=current)
             return self._block_context(block)
+
+    def delete_calendar_event(self, expected: WorkBlock) -> None:
+        """Delete only an unchanged standalone event, atomically with local capture."""
+        with self._db:
+            self._db.execute("BEGIN IMMEDIATE")
+            current = self.get_work_block(expected.id)
+            if current is None:
+                raise KeyError(expected.id)
+            if current != expected:
+                raise ValueError("Событие уже изменилось. Обновите календарь и повторите действие")
+            if current.task_id is not None:
+                raise ValueError("Удалять здесь можно только самостоятельное событие")
+            self._capture_block_change(BlockRecord(block=current), None, kind="delete")
+            self._db.execute("DELETE FROM work_blocks WHERE id=?", (str(current.id),))
 
     def work_block_context(
         self, identifier: UUID

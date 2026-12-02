@@ -3,12 +3,19 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Dialog {
+RitmDialog {
     id: dialog
+
+    component UiArea: RitmTextArea { appearance: dialog.appearance }
+
+    component UiCheck: RitmCheckBox { appearance: dialog.appearance }
+    component UiFooter: RitmDialogFooter { appearance: dialog.appearance }
     objectName: "planningDialog"
     required property var planner
     required property var taskBackend
-    required property var appearance
+
+    component UiButton: RitmButton { appearance: dialog.appearance }
+    component UiCombo: RitmComboBox { appearance: dialog.appearance }
     property var state: planner ? planner.state : ({busy: false, tasks: [], hours: [], blocks: []})
     property bool hoursDirty: false
     property bool savingHours: false
@@ -24,10 +31,13 @@ Dialog {
         planner.load();
     }
     onClosed: if (planner) planner.cancel()
-    background: Rectangle {
-        color: dialog.appearance.colors.surface
-        border.color: dialog.appearance.colors.border
-        radius: dialog.appearance.dp(14)
+    background: RitmControlBackground {
+        appearance: dialog.appearance
+        kind: "dialog"
+        legacyColor: dialog.appearance.colors.surface
+        legacyBorder: dialog.appearance.colors.border
+        legacyBorderWidth: 1
+        radius: dialog.appearance.dialogRadius(14)
     }
     Connections {
         target: dialog.planner
@@ -46,10 +56,10 @@ Dialog {
             dialog.close();
         }
     }
-    contentItem: ScrollView {
+    contentItem: RitmScrollView {
         id: scroll
-        clip: true
-        contentWidth: availableWidth
+        appearance: dialog.appearance
+        ScrollBar.vertical.objectName: "planningScrollBar"
         ColumnLayout {
             width: scroll.availableWidth
             spacing: dialog.appearance.dp(10)
@@ -75,7 +85,7 @@ Dialog {
                     required property int index
                     Layout.fillWidth: true
                     enabled: !dialog.state.busy
-                    CheckBox {
+                    UiCheck {
                         objectName: "workingDay_" + dayRow.index
                         text: [qsTr("Пн"), qsTr("Вт"), qsTr("Ср"), qsTr("Чт"), qsTr("Пт"), qsTr("Сб"), qsTr("Вс")][dayRow.index]
                         checked: dayRow.modelData.enabled
@@ -107,7 +117,7 @@ Dialog {
                     }
                 }
             }
-            Button {
+            UiButton {
                 objectName: "saveWorkingHours"
                 text: qsTr("Сохранить рабочие часы")
                 enabled: !dialog.state.busy
@@ -121,9 +131,9 @@ Dialog {
                 wrapMode: Text.Wrap
                 text: dialog.state.provider === "mock"
                     ? qsTr("Тестовый помощник без сети: заполняет свободные интервалы по порядку.")
-                    : qsTr("Используется выбранное подключение ChatGPT. Запрос, выбранная задача, занятость периода без названий других задач и рабочие часы отправятся при нажатии «Предложить». Подключение меняется в окне помощника.")
+                    : qsTr("Используется выбранное подключение помощника. Запрос, выбранная задача, занятость периода без названий других задач и рабочие часы отправятся при нажатии «Предложить». Подключение меняется в окне помощника.")
             }
-            ComboBox {
+            UiCombo {
                 id: task
                 objectName: "planningTask"
                 Layout.fillWidth: true
@@ -132,7 +142,7 @@ Dialog {
                 textRole: "title"
                 valueRole: "id"
                 enabled: !dialog.state.busy
-                onActivated: if (dialog.state.hasDraft) dialog.planner.cancel()
+                onActivated: if (dialog.state.hasDraft) { dialog.blocksDirty = false; dialog.planner.cancel(); }
             }
             Label {
                 Layout.fillWidth: true
@@ -152,7 +162,7 @@ Dialog {
                     Layout.minimumWidth: 0
                     text: Qt.formatDateTime(new Date(), "yyyy-MM-dd")
                     Accessible.name: qsTr("Первый день планирования")
-                    onTextEdited: if (dialog.state.hasDraft) dialog.planner.cancel()
+                    onTextEdited: if (dialog.state.hasDraft) { dialog.blocksDirty = false; dialog.planner.cancel(); }
                 }
                 DateTimeField {
                     appearance: dialog.appearance
@@ -164,10 +174,10 @@ Dialog {
                     Layout.minimumWidth: 0
                     text: Qt.formatDateTime(new Date(Date.now() + 6 * 86400000), "yyyy-MM-dd")
                     Accessible.name: qsTr("Последний день планирования")
-                    onTextEdited: if (dialog.state.hasDraft) dialog.planner.cancel()
+                    onTextEdited: if (dialog.state.hasDraft) { dialog.blocksDirty = false; dialog.planner.cancel(); }
                 }
             }
-            TextArea {
+            UiArea {
                 id: prompt
                 objectName: "planningPrompt"
                 Layout.fillWidth: true
@@ -176,9 +186,9 @@ Dialog {
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
                 enabled: !dialog.state.busy
-                onTextEdited: if (dialog.state.hasDraft) dialog.planner.cancel()
+                onTextEdited: if (dialog.state.hasDraft) { dialog.blocksDirty = false; dialog.planner.cancel(); }
             }
-            Button {
+            UiButton {
                 objectName: "planningGenerate"
                 text: qsTr("Предложить расписание")
                 enabled: !dialog.state.busy && !dialog.hoursDirty && task.currentIndex >= 0
@@ -186,6 +196,25 @@ Dialog {
                 onClicked: {
                     dialog.blocksDirty = false;
                     dialog.planner.generate(task.currentValue, first.text, last.text, prompt.text);
+                }
+            }
+            UiButton {
+                objectName: "planningManual"
+                text: qsTr("Составить вручную")
+                enabled: !dialog.state.busy && !dialog.hoursDirty && task.currentIndex >= 0
+                onClicked: {
+                    dialog.blocksDirty = false;
+                    dialog.planner.startManual(task.currentValue, first.text, last.text);
+                }
+            }
+            UiButton {
+                objectName: "planningAddBlock"
+                text: qsTr("Добавить блок в черновик")
+                visible: !!dialog.state.manual
+                enabled: !dialog.state.busy && dialog.blockRows.length < 200
+                onClicked: {
+                    dialog.blocksDirty = true;
+                    dialog.blockRows = dialog.blockRows.concat([{start: "", end: ""}]);
                 }
             }
             BusyIndicator { running: dialog.state.busy; visible: running }
@@ -237,7 +266,7 @@ Dialog {
                     }
                     Flow {
                         Layout.fillWidth: true
-                        Button {
+                        UiButton {
                             objectName: "planningCheckBlock_" + blockRow.index
                             text: qsTr("Проверить все правки")
                             onClicked: {
@@ -246,27 +275,38 @@ Dialog {
                                 if (!dialog.blocksDirty) dialog.blockRows = JSON.parse(JSON.stringify(dialog.state.blocks));
                             }
                         }
-                        Button {
+                        UiButton {
                             objectName: "planningRemoveBlock_" + blockRow.index
                             text: qsTr("Убрать блок")
-                            enabled: !dialog.blocksDirty
-                            onClicked: { dialog.planner.removeBlock(blockRow.index); dialog.blocksDirty = false; }
+                            enabled: dialog.state.manual || !dialog.blocksDirty
+                            onClicked: {
+                                if (dialog.state.manual) {
+                                    const rows = dialog.blockRows.slice();
+                                    rows.splice(blockRow.index, 1);
+                                    dialog.blocksDirty = true;
+                                    dialog.blockRows = rows;
+                                    if (!rows.length) {
+                                        dialog.planner.editBlocks(rows);
+                                        dialog.blocksDirty = false;
+                                    }
+                                } else {
+                                    dialog.planner.removeBlock(blockRow.index);
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
-    footer: Flow {
-        padding: dialog.appearance.dp(10)
-        spacing: dialog.appearance.dp(8)
-        Button {
+    footer: UiFooter {
+        UiButton {
             objectName: "planningApply"
             text: qsTr("Подтвердить и добавить блоки")
             enabled: !!dialog.state.canApply && !dialog.blocksDirty && !dialog.hoursDirty
             onClicked: dialog.planner.apply()
         }
-        Button {
+        UiButton {
             objectName: "planningClose"
             text: dialog.state.busy ? qsTr("Отменить запрос и закрыть") : qsTr("Закрыть")
             enabled: !dialog.state.saving

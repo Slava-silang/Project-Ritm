@@ -5,6 +5,8 @@ build-backend = "hatchling.build"
 [project]
 name = "project-ritm"
 dynamic = ["version"]
+license = "MIT"
+license-files = ["LICENSE"]
 description = "Личный планировщик задач и времени на PySide6 и QML"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -13,10 +15,16 @@ dependencies = [
     "pyjwt[crypto]>=2.10,<3",
     "pypdf>=6,<8",
     "PySide6>=6.8,<7",
+    "tzdata>=2025.2,<2028",
 ]
 
 [project.gui-scripts]
 ritm = "ritm.app:main"
+
+[project.optional-dependencies]
+copilot = [
+    "github-copilot-sdk==0.1.32",
+]
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.14,<1"]
@@ -31,7 +39,12 @@ packaging = [
 packages = ["src/ritm"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"assets/pets" = "ritm/assets/pets"
+"assets/ritm-red-dragon/manifest.json" = "ritm/assets/ritm-red-dragon/manifest.json"
+"assets/ritm-red-dragon/frames" = "ritm/assets/ritm-red-dragon/frames"
+"assets/ritm-kitten/manifest.json" = "ritm/assets/ritm-kitten/manifest.json"
+"assets/ritm-kitten/frames" = "ritm/assets/ritm-kitten/frames"
+"assets/ritm-jack-russell/manifest.json" = "ritm/assets/ritm-jack-russell/manifest.json"
+"assets/ritm-jack-russell/frames" = "ritm/assets/ritm-jack-russell/frames"
 "assets/garden/plants-v1/manifest.json" = "ritm/assets/garden/plants-v1/manifest.json"
 "assets/garden/plants-v1/sprites" = "ritm/assets/garden/plants-v1/sprites"
 "assets/garden/environment-v1/manifest.json" = "ritm/assets/garden/environment-v1/manifest.json"

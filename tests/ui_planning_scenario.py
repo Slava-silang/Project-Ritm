@@ -5,8 +5,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Event
 
-from gui_support import GuiHarness
-from PySide6.QtCore import Qt
+from garden_support import unlock_themes
+from gui_support import GuiHarness, load_offscreen_fonts
+from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtTest import QTest
@@ -24,7 +25,8 @@ from ritm.ui.tasks import TaskController
 profile, mode = Path(sys.argv[1]), sys.argv[2]
 QQuickStyle.setStyle("Basic")
 app = QGuiApplication([])
-if mode == "run":
+load_offscreen_fonts(app)
+if mode in ("run", "scroll-layout"):
     with TaskStore(profile / "tasks.sqlite3") as store:
         start = datetime(2030, 1, 7, 9).astimezone()
         task = Task(
@@ -36,6 +38,8 @@ if mode == "run":
         store.create_work_block(
             WorkBlock(title="Пара", starts_at=start, ends_at=start + timedelta(hours=1))
         )
+if mode == "scroll-layout":
+    unlock_themes(profile)
 agent = AssistantController(profile)
 controller = TaskController(profile)
 planner = PlanningController(profile, agent)
@@ -48,9 +52,81 @@ def ready():
     gui.wait_for(lambda: not planner.state["busy"])
 
 
+def check_scrollbar(name, scale, *controls):
+    bar = gui.item(name)
+    assert 0 < bar.property("size") < 1, name
+    bar.setProperty("active", True)
+    left = bar.mapToScene(QPointF()).x()
+    for control in controls:
+        item = gui.item(control)
+        right = item.mapToScene(QPointF(item.width(), 0)).x()
+        assert left - right >= 5 * scale, (name, control, left, right)
+    return bar
+
+
+def check_scroll_layout():
+    for width, height, percent in ((1480, 930, 100), (1300, 820, 125), (640, 480, 150)):
+        window.resize(width, height)
+        scale = percent / 100
+        themes = (
+            ("dark", "light", "space", "jungle") if percent == 100 else ("dark", "light", "space")
+        )
+        for theme in themes:
+            controller.saveAppearance(theme, percent)
+            gui.idle()
+            assert controller.appearance == {"theme": theme, "scale": percent, "panel": "left"}
+            for period, cell in (("Week", 6), ("Month", 20)):
+                gui.click(f"calendar{period}Button")
+                gui.click(f"calendarDay_{cell}")
+                bar = check_scrollbar(
+                    "calendarScrollBar", scale, f"calendarDrop_{cell}", "calendarDayTimeline"
+                )
+                if period == "Month":
+                    view = gui.item("calendarScroll").property("contentItem")
+                    view.setProperty("contentY", 148 * scale)
+                    gui.wait_for(lambda bar=bar: bar.property("position") > 0)
+                    gui.screenshot(profile / f"{theme}-calendar-{percent}.png")
+
+            gui.click("planningButton")
+            ready()
+            gui.reveal(gui.item("workingEnd_3"))
+            check_scrollbar(
+                "planningScrollBar", scale, "workingEnd_3", "planningTask", "planningLast"
+            )
+            if theme in ("space", "jungle") and percent == 100:
+                visitor_name = "jungleVisitor" if theme == "jungle" else "observatoryVisitor"
+                visitor = gui.item(visitor_name)
+                gui.wait_for(
+                    lambda visitor=visitor: not visitor.property("tucked"), "visitor peeks out"
+                )
+                QTest.qWait(320)
+                gui.click(visitor_name)
+                assert visitor.property("tucked")
+                gui.wait_for(
+                    lambda visitor=visitor: not visitor.property("tucked"), "visitor returns"
+                )
+                QTest.qWait(320)
+                if theme == "jungle":
+                    gui.item("jungleRainTimer").triggered.emit()
+                    rain = gui.item("jungleRain")
+                    gui.wait_for(
+                        lambda rain=rain: rain.property("slide") > 0.3, "drop over the dialog"
+                    )
+            gui.screenshot(profile / f"{theme}-planning-{percent}.png")
+            gui.click("planningClose")
+
+            if percent == 150:
+                gui.click("newBlockButton")
+                check_scrollbar("blockScrollBar", scale, "blockStartInput", "blockEndInput")
+                gui.click("cancelBlockButton")
+
+
 try:
     gui.idle()
     gui.click("calendarPageButton")
+    if mode == "scroll-layout":
+        check_scroll_layout()
+        raise SystemExit(0)
     gui.click("planningButton")
     ready()
     if mode == "run":
@@ -122,9 +198,41 @@ try:
         assert not planner.state["hasDraft"]
         with TaskStore(profile / "tasks.sqlite3") as store:
             assert len(store.list_work_blocks()) == 2
+
+        # The manual route must not call the selected adapter, even on a day off.
+        late.entered.clear()
+        save_hours(profile, (None,) * 7)
+        gui.click("planningButton")
+        ready()
+        gui.fill("planningFirst", "2030-01-07")
+        gui.fill("planningLast", "2030-01-07")
+        gui.click("planningManual")
+        ready()
+        assert planner.state["manual"], planner.state["error"]
+        gui.click("planningAddBlock")
+        for name, value in (
+            ("planningBlockStart_0", "07.01.2030 19:00"),
+            ("planningBlockEnd_0", "07.01.2030 20:00"),
+        ):
+            field = gui.item(name)
+            gui.reveal(field)
+            field.forceActiveFocus()
+            field.selectAll()
+            for char in value:
+                QTest.keyClick(window, Qt.Key(ord(char)))
+        app.processEvents()
+        assert not gui.item("planningApply").isEnabled()
+        gui.click("planningCheckBlock_0")
+        assert planner.state["canApply"], planner.state["error"]
+        gui.click("planningApply")
+        ready()
+        assert not late.entered.is_set()
+        with TaskStore(profile / "tasks.sqlite3") as store:
+            assert len(store.list_work_blocks()) == 3
+        save_hours(profile, DEFAULT)
     else:
         with TaskStore(profile / "tasks.sqlite3") as store:
-            assert len(store.list_work_blocks()) == 2
+            assert len(store.list_work_blocks()) == 3
         assert planner.state["hours"][0]["start"] == "09:00"
         assert not planner.state["hasDraft"]
         (profile / "working-hours.json").write_text("corrupt", encoding="utf-8")

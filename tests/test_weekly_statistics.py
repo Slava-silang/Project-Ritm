@@ -86,6 +86,9 @@ def test_v5_migration_and_completion_transition_dates(tmp_path):
         store.create_task(task)
         store.add_focus_record(task.id, now - timedelta(minutes=10), now, now)
     with sqlite3.connect(path) as db:
+        from migration_support import drop_later_task_tables
+
+        drop_later_task_tables(db, 5)
         db.execute("DROP TABLE task_completion_dates")
         db.execute("DROP TABLE applied_proposals")
         db.execute("DROP TABLE mail_proposals")

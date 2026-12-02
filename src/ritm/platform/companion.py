@@ -1,5 +1,6 @@
 """Окно Qt Quick, его положение и обычные команды фокуса без ИИ."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import monotonic
@@ -10,8 +11,28 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QMenu
 
 from ritm.domain.companion import LABELS, Reactions
+from ritm.domain.companion_animation import Animation
 from ritm.platform.fullscreen import FullscreenMonitor
-from ritm.storage.companion import DEFAULT, PETS, SIZES, load_companion, pet_asset, save_companion
+from ritm.storage.companion import (
+    DEFAULT,
+    PETS,
+    SIZES,
+    animation_assets,
+    load_companion,
+    save_companion,
+)
+
+
+def frame_vertical_offset(image, anchor_y):
+    """Убираем общий сдвиг опоры, сохраняя однопиксельное движение позы."""
+    alpha = image.convertToFormat(QImage.Format_Alpha8)
+    pixels = bytes(alpha.constBits())
+    stride = alpha.bytesPerLine()
+    for row in range(alpha.height() - 1, -1, -1):
+        if max(pixels[row * stride : row * stride + alpha.width()], default=0) > 128:
+            offset = anchor_y - row
+            return offset if abs(offset) > 1 else 0
+    return 0
 
 
 def fit_position(x, y, size, screens, height=None):
@@ -32,6 +53,7 @@ def fit_position(x, y, size, screens, height=None):
 
 class CompanionController(QObject):
     changed = Signal()
+    frameChanged = Signal()
     _ready = Signal(str, object, str)
 
     def __init__(self, profile, backend, *, open_main=lambda: None, clock=monotonic):
@@ -46,6 +68,12 @@ class CompanionController(QObject):
         self._hidden = False
         self._drag = None
         self._image = QImage()
+        self._animation = None
+        self._frames = {}
+        self._frame_url = ""
+        self._offsets = {}
+        self._frame_offset = 0
+        self._frame_time = clock()
         self._clock = clock
         self._reactions = Reactions()
         self._fullscreen = False
@@ -75,6 +103,10 @@ class CompanionController(QObject):
         self._reaction_timer.setInterval(1000)
         self._reaction_timer.timeout.connect(self._react)
         self._reaction_timer.start()
+        self._animation_timer = QTimer(self)
+        self._animation_timer.setInterval(20)
+        self._animation_timer.timeout.connect(self._animate)
+        self._animation_timer.start()
         backend.focusChanged.connect(self._react)
         backend.pomodoroChanged.connect(self._react)
         backend.pomodoroEnded.connect(self._pomodoro_end)
@@ -101,7 +133,7 @@ class CompanionController(QObject):
             status=LABELS[self._reactions.mode],
             phrase=self._reactions.text,
             name=PETS[self._settings["pet"]],
-            image=QUrl.fromLocalFile(str(pet_asset(self._settings["pet"]))).toString(),
+            image=self._frame_url,
         )
 
     def _run(self, action, operation):
@@ -140,7 +172,14 @@ class CompanionController(QObject):
             )
             self._load_image()
         elif action == "image":
-            self._image = result if result is not None else QImage()
+            if result is not None:
+                manifest, self._frames, self._asset_root, self._offsets = result
+                self._animation = Animation(manifest)
+                self._frame_url = ""
+                self._animate(force=True)
+            else:
+                self._animation = None
+                self._image = QImage()
             self._layout()
         self.changed.emit()
 
@@ -170,6 +209,7 @@ class CompanionController(QObject):
             pomodoro=self.backend.pomodoro.get("active", False),
         )
         if before != (self._reactions.mode, self._reactions.text):
+            self._layout()
             self.changed.emit()
 
     def _pomodoro_end(self, phase):
@@ -177,12 +217,14 @@ class CompanionController(QObject):
             self._reactions.pomodoro_end(
                 phase, self._clock(), self._settings, self._visible_for_speech()
             )
+            self._layout()
             self.changed.emit()
 
     def _completed(self, _identifier):
         if not self._closed and self._settings["enabled"]:
             self._reactions.celebrate(self._clock(), self._settings, self._visible_for_speech())
             self._react()
+            self._layout()
             self.changed.emit()
 
     def _fullscreen_changed(self, fullscreen, error):
@@ -201,14 +243,52 @@ class CompanionController(QObject):
         self._react()
         self.changed.emit()
 
+    @Property(str, notify=frameChanged)
+    def frameImage(self):
+        return self._frame_url
+
+    @Property(float, notify=frameChanged)
+    def frameOffset(self):
+        return self._frame_offset * (self._settings["size"] - 32) / 512
+
+    def _animate(self, force=False):
+        now = self._clock()
+        elapsed = max(0, (now - self._frame_time) * 1000)
+        self._frame_time = now
+        if self._closed or self._animation is None:
+            return
+        if not force and not self.window.isVisible():
+            return
+        filename = self._animation.frame(
+            self._reactions.mode, self._settings["reduce_motion"], 0 if force else elapsed
+        )
+        url = QUrl.fromLocalFile(str(self._asset_root / filename)).toString()
+        if url != self._frame_url:
+            self._image = self._frames[filename]
+            self._frame_offset = self._offsets.get(filename, 0)
+            self._frame_url = url
+            self.frameChanged.emit()
+            self._layout()
+
     def _load_image(self):
         pet = self._settings["pet"]
 
         def read():
-            image = QImage(str(pet_asset(pet)))
-            if image.isNull():
-                raise ValueError("Картинка персонажа недоступна. Выберите другого компаньона.")
-            return image
+            root = animation_assets(pet)
+            manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+            files = {
+                frame["file"] for clip in manifest["clips"].values() for frame in clip["frames"]
+            }
+            files.update(manifest["static_frames"].values())
+            frames = {name: QImage(str(root / name)) for name in files}
+            if any(image.isNull() for image in frames.values()):
+                raise ValueError("Кадры персонажа недоступны. Выберите другого компаньона.")
+            offsets = {
+                name: frame_vertical_offset(image, manifest["anchor_px"][1])
+                for name, image in frames.items()
+                if name.split("/")[1] in ("idle_1", "idle_2", "focus_loop")
+            }
+            return manifest, frames, root, offsets
 
         self._run("image", read)
 
@@ -220,18 +300,24 @@ class CompanionController(QObject):
         screens = [s.availableGeometry() for s in QGuiApplication.screens()]
         x, y = fit_position(self._settings["x"], self._settings["y"], size, screens, size + 100)
         self._settings.update(x=x, y=y)
-        self.window.setPosition(x, y)
+        if self._drag is None:
+            self.window.setPosition(x, y)
         if not self._image.isNull():
             image = self._image.scaled(
-                size - 32, size - 32, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                size - 32, size - 32, Qt.KeepAspectRatio, Qt.FastTransformation
             )
             region = (
                 QRegion(QBitmap.fromImage(image.createAlphaMask()))
                 if image.hasAlphaChannel()
                 else QRegion(image.rect())
             )
-            region.translate((size - image.width()) // 2, (size - image.height()) // 2)
-            region |= QRegion(QRect(8, size, size - 16, 88))
+            region.translate(
+                (size - image.width()) // 2,
+                round(100 + (size - image.height()) / 2 + self.frameOffset),
+            )
+            if self._reactions.text:
+                region |= QRegion(QRect(8, 8, size - 16, 80), QRegion.Rectangle)
+                region |= QRegion(QRect(size // 2 - 6, 82, 12, 12))
             self.window.setMask(region)
         self.window.setVisible(
             self._settings["enabled"]
@@ -410,6 +496,7 @@ class CompanionController(QObject):
     def close(self):
         self._closed = True
         self._reaction_timer.stop()
+        self._animation_timer.stop()
         self._monitor.close()
         self._hide_timer.stop()
         if self._save_timer.isActive():

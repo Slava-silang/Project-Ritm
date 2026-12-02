@@ -107,6 +107,48 @@ try:
     assert not controller.error and not controller.tasks
     gui.click("calendarMonthButton")
     gui.screenshot(profile / "events-month.png")
+    # A multi-day event is one record: cancel, storage failure and confirmed delete.
+    gui.click("newBlockButton")
+    gui.fill("eventTitleInput", "Ночное событие")
+    gui.fill("blockStartInput", "10.11.2026 23:00")
+    gui.fill("blockEndInput", "11.11.2026 01:00")
+    gui.click("saveBlockButton")
+    night = next(
+        x
+        for day in controller.calendar["days"]
+        for x in day["entries"]
+        if x.get("eventTitle") == "Ночное событие"
+    )
+    night_id = night["id"]
+    gui.click("calendarEvent_" + night_id)
+    gui.click("deleteEventButton")
+    gui.click("cancelDeleteEventButton")
+    assert saved(night_id) is not None
+    gui.click("deleteEventButton")
+    with TaskStore(path) as store:
+        store._db.execute(
+            "CREATE TRIGGER fail_event_delete BEFORE DELETE ON work_blocks "
+            "BEGIN SELECT RAISE(ABORT, 'test failure'); END"
+        )
+    gui.click("confirmDeleteEventButton")
+    assert controller.error and saved(night_id) is not None
+    assert gui.item("deleteEventDialog").property("visible")
+    with TaskStore(path) as store:
+        store._db.execute("DROP TRIGGER fail_event_delete")
+    gui.click("confirmDeleteEventButton")
+    assert not controller.error and saved(night_id) is None
+    assert not gui.item("blockEditor").property("visible")
+    assert not gui.item("deleteEventDialog").property("visible")
+    assert not any(
+        x["id"] == night_id for day in controller.calendar["days"] for x in day["entries"]
+    )
+    gui.click("calendarWeekButton")
+    assert not any(
+        x["id"] == night_id for day in controller.calendar["days"] for x in day["entries"]
+    )
+    with TaskStore(path) as store:
+        assert len([b for b in store.list_work_blocks() if b.task_id is None]) == 2
+    gui.click("calendarMonthButton")
     window.resize(640, 480)
     gui.wait_for(lambda: window.width() < 850, "narrow events")
     gui.click("newBlockButton")

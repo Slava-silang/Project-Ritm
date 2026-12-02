@@ -1,9 +1,11 @@
 """Живой worker/фокус/restore/совместимость через настоящий Qt, временный профиль."""
 
+import os
 import sys
 import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfoNotFoundError
 
 from gui_support import GuiHarness
 from PySide6.QtCore import QPointF, QUrl
@@ -14,7 +16,7 @@ from ritm.app import load_window
 from ritm.application.garden_runtime import sync_garden
 from ritm.application.tasks import TaskService
 from ritm.domain.tasks import Task
-from ritm.storage.appearance import save_appearance
+from ritm.storage.appearance import load_appearance, save_appearance
 from ritm.storage.backup import create_backup
 from ritm.storage.garden import GardenStore
 from ritm.storage.sqlite import TaskStore
@@ -52,7 +54,9 @@ def checked_sync(*args, **kwargs):
 
 
 ui_tasks.sync_garden = checked_sync
-controller = TaskController(profile, clock=lambda: now, zone=UTC)
+controller = TaskController(
+    profile, clock=lambda: now, zone=None if os.environ.get("RITM_TEST_SYSTEM_ZONE") else UTC
+)
 engine = load_window(controller)
 window = engine.rootObjects()[0]
 gui = GuiHarness(app, window, controller)
@@ -74,10 +78,6 @@ try:
     controller.selectTask(str(task.id))
     if mode == "live":
         assert not controller.garden["enabled"] and not (profile / "garden.sqlite3").exists()
-        controller.saveAppearance("space", 100)
-        gui.idle()
-        assert "достижение" in controller.error
-        assert controller.appearance["theme"] == "light"
         gui.click("gardenButton")
         gui.click("gardenEnabled")
         assert controller.garden["enabled"] and controller.garden["balance"] == "100.00"
@@ -131,6 +131,11 @@ try:
         assert controller.garden["error"]
         with TaskStore(profile / "tasks.sqlite3") as store:
             assert store.get_task(task.id).title == "Сохранено при ошибке получателя"
+        failure[0] = ZoneInfoNotFoundError
+        controller.reload()
+        idle()
+        assert "часовых поясов" in controller.garden["error"]
+        assert "uv sync --locked" in controller.garden["error"]
         GardenStore.apply_source_event = original_apply
         controller.reload()
         idle()
@@ -147,10 +152,10 @@ try:
         gui.screenshot(profile / "garden-settings-narrow.png")
         gui.click("closeGarden")
         gui.click("appearanceButton")
-        gui.choose("appearanceTheme", 0)
-        assert not gui.item("saveAppearance").isEnabled()
-        assert "30" in gui.item("themeUnlockHint").property("text")
-        gui.screenshot(profile / "garden-theme-locked.png")
+        gui.choose("appearanceTheme", 1)
+        assert gui.item("saveAppearance").isEnabled()
+        assert "доступна" in gui.item("themeUnlockHint").property("text")
+        gui.screenshot(profile / "garden-theme-preview.png")
         gui.click("cancelAppearance")
     elif mode == "recovery":
         assert controller.focus["recovery"]
@@ -186,16 +191,23 @@ try:
         with TaskStore(profile / "tasks.sqlite3") as store:
             assert store.active_focus() is not None
     elif mode == "legacy":
-        assert controller.appearance == {"theme": "space", "scale": 125}
+        assert controller.appearance == {"theme": "space", "scale": 125, "panel": "left"}
         assert "space" not in controller.garden["themes"]
         controller.saveAppearance("space", 150)
         idle()
         controller.saveAppearance("dark", 100)
         idle()
-        controller.saveAppearance("space", 100)
-        gui.idle()
-        assert "достижение" in controller.error
-        assert controller.appearance["theme"] == "dark"
+        gui.click("appearanceButton")
+        gui.choose("appearanceTheme", 0)
+        gui.click("saveAppearance")
+        assert controller.appearance["theme"] == "space"
+        assert "space" not in controller.garden["themes"]
+        gui.click("appearanceButton")
+        gui.choose("appearanceTheme", 1)
+        gui.click("saveAppearance")
+        assert controller.appearance == {"theme": "jungle", "scale": 100, "panel": "left"}
+        assert load_appearance(profile) == controller.appearance
+        assert "jungle" not in controller.garden["themes"]
         assert not (profile / "garden.sqlite3").exists()
     else:
         controller.setGardenEnabled(True)

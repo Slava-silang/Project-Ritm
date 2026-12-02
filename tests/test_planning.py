@@ -21,7 +21,8 @@ from ritm.application.planning import (
 from ritm.domain.calendar import WorkBlock
 from ritm.domain.tasks import Task
 from ritm.integrations.assistant import MockAdapter, Request
-from ritm.integrations.chatgpt import SCHEDULE_INSTRUCTIONS, ChatGPTAdapter
+from ritm.integrations.assistant_prompt import SCHEDULE_INSTRUCTIONS
+from ritm.integrations.chatgpt import ChatGPTAdapter
 from ritm.storage import working_hours
 from ritm.storage.sqlite import TaskStore
 from ritm.storage.working_hours import load_hours, save_hours
@@ -300,15 +301,19 @@ def test_chatgpt_schedule_uses_same_transport_and_restricted_context(setup):
     assert json.loads(response) == {"blocks": []}
 
 
-def test_planning_gui_and_restart(tmp_path):
+@pytest.mark.parametrize(
+    "modes", [("run", "restart"), ("scroll-layout",)], ids=["restart", "scroll"]
+)
+def test_planning_gui_and_restart(tmp_path, modes):
     env = {
         **os.environ,
         "QT_QPA_PLATFORM": os.environ.get("RITM_UI_PLATFORM", "offscreen"),
+        "QT_QUICK_BACKEND": "software",
         "XDG_CONFIG_HOME": str(tmp_path / "config"),
         "XDG_DATA_HOME": str(tmp_path / "data"),
         "XDG_CACHE_HOME": str(tmp_path / "cache"),
     }
-    for mode in ("run", "restart"):
+    for mode in modes:
         result = subprocess.run(
             [
                 sys.executable,
@@ -319,8 +324,54 @@ def test_planning_gui_and_restart(tmp_path):
             env=env,
             capture_output=True,
             text=True,
-            timeout=45,
+            timeout=180 if mode == "scroll-layout" else 45,
         )
         assert result.returncode == 0, result.stdout + result.stderr
         for warning in ("ReferenceError", "TypeError", "Binding loop", "Cannot assign"):
             assert warning not in result.stderr, result.stderr
+
+
+def test_manual_schedule_without_estimate_or_working_hours(tmp_path):
+    with TaskStore(tmp_path / "tasks.sqlite3", clock=lambda: START) as store:
+        task = Task(title="Ручной план", deadline=START + timedelta(hours=1))
+        store.create_task(task)
+        ctx = planning_context(
+            store,
+            task.id,
+            START,
+            START + timedelta(days=2),
+            (None,) * 7,
+            zone=UTC,
+            now=START,
+            manual=True,
+        )
+        first = START.replace(hour=23, minute=30)
+        second = first + timedelta(hours=2)
+        payload = json.dumps(
+            {
+                "blocks": [
+                    {
+                        "start": instant.isoformat(),
+                        "end": (instant + timedelta(hours=1)).isoformat(),
+                    }
+                    for instant in (first, second)
+                ]
+            }
+        )
+        draft = parse_schedule(uuid4(), payload, ctx)
+        assert not store.list_work_blocks(task_id=task.id)
+        apply_schedule(store, draft)
+        apply_schedule(store, draft)
+        assert tuple(store.list_work_blocks(task_id=task.id)) == draft.blocks
+        updated = planning_context(
+            store,
+            task.id,
+            START,
+            START + timedelta(days=2),
+            (None,) * 7,
+            zone=UTC,
+            now=START,
+            manual=True,
+        )
+        with pytest.raises(ValueError, match="занятое время"):
+            parse_schedule(uuid4(), payload, updated)

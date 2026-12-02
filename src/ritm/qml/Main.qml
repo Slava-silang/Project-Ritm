@@ -6,16 +6,65 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: window
+
+    component UiCheck: RitmCheckBox { appearance: window.appearance }
+    component UiSpin: RitmSpinBox { appearance: window.appearance }
+    component UiTool: RitmButton { appearance: window.appearance; compact: true; quiet: true }
+    component UiFooter: RitmDialogFooter { appearance: window.appearance }
     property var connection: null
     property var assistant: null
     property var planner: null
     property var companion: null
+    property var updates: null
     property var desktop: null
     required property var backend
     property alias appearance: uiAppearance
+    Connections {
+        target: window.updates
+        function onOffered() { updateDialog.open(); }
+    }
+    EditorDialog {
+        id: updateDialog
+        objectName: "updateDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(window.appearance.dp(500), window.width - 32)
+        title: qsTr("Доступно обновление Ритма")
+        modal: true
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 12
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Вышла версия %1. Открыть страницу выпуска на GitHub? Там можно скачать обновление для своей системы.").arg(window.updates ? window.updates.version : "")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: window.appearance.colors.text
+            }
+            RitmButton {
+                appearance: window.appearance
+                objectName: "openUpdateRelease"
+                text: qsTr("Открыть выпуск")
+                onClicked: { if (window.updates.openRelease()) updateDialog.close(); }
+            }
+            RitmButton {
+                appearance: window.appearance
+                objectName: "postponeUpdate"
+                text: qsTr("Позже")
+                onClicked: updateDialog.close()
+            }
+            RitmButton {
+                appearance: window.appearance
+                objectName: "skipUpdateVersion"
+                text: qsTr("Пропустить эту версию")
+                onClicked: { window.updates.skipVersion(); updateDialog.close(); }
+            }
+        }
+    }
     Appearance {
         id: uiAppearance
         objectName: "uiAppearance"
+        reduceMotion: window.companion ? !!window.companion.state.reduce_motion : false
         themeKey: window.backend.appearance.theme
         scale: window.backend.appearance.scale / 100
     }
@@ -40,19 +89,115 @@ ApplicationWindow {
     palette.light: window.appearance.colors.raised
     palette.mid: window.appearance.colors.border
     palette.dark: window.appearance.colors.border
-    palette.shadow: window.appearance.colors.background
+    palette.shadow: window.appearance.colors.shadow ?? window.appearance.colors.background
     palette.base: window.appearance.colors.surface
     palette.window: window.appearance.colors.surface
     palette.placeholderText: window.appearance.colors.muted
     property var current: window.backend.detail
     property var activeFocus: window.backend.focus
     property bool hasTask: !!current.id
-    property bool narrow: width < window.appearance.dp(850)
+    readonly property bool sidebarVisible: backend.appearance.panel === "left" && width >= appearance.dp(1040) && height >= appearance.dp(510)
+    readonly property bool topNavigation: !sidebarVisible
+    readonly property real sidebarWidth: sidebarVisible ? appearance.dp(184) : 0
+    property bool narrow: width - sidebarWidth < appearance.dp(850)
+    readonly property bool compactLayout: appearance.usesSharedStyle && narrow
+    readonly property bool inlinePomodoro: compactLayout && width - appearance.dp(24) < appearance.dp(700)
+    readonly property real workspaceDialogMargin: appearance.dp(narrow ? 12 : 24)
     property bool detailOpen: true
     property string page: "tasks"
     onPageChanged: backend.setGardenVisible(window.visible && page === "garden")
     onVisibleChanged: backend.setGardenVisible(window.visible && page === "garden")
     property bool closeWhenIdle: false
+
+    component UiButton: RitmButton { appearance: window.appearance }
+    component UiField: RitmTextField { appearance: window.appearance }
+    component UiCombo: RitmComboBox { appearance: window.appearance }
+
+    component NavIcon: Canvas {
+        id: drawing
+        required property string symbol
+        property color ink: window.appearance.colors.muted
+        implicitWidth: window.appearance.dp(19)
+        implicitHeight: implicitWidth
+        onInkChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            ctx.scale(drawing.width / 24, drawing.height / 24);
+            ctx.strokeStyle = drawing.ink;
+            ctx.lineWidth = 1.65;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.beginPath();
+            switch (drawing.symbol) {
+            case "logo":
+                ctx.moveTo(2, 13); ctx.lineTo(7, 13); ctx.lineTo(10, 5);
+                ctx.lineTo(14, 19); ctx.lineTo(17, 11); ctx.lineTo(22, 11);
+                break;
+            case "tasks":
+                ctx.roundedRect(4, 4, 16, 16, 3, 3);
+                ctx.moveTo(8, 12); ctx.lineTo(11, 15); ctx.lineTo(16, 9);
+                break;
+            case "calendar":
+                ctx.roundedRect(4, 6, 16, 14, 3, 3);
+                ctx.moveTo(8, 4); ctx.lineTo(8, 8);
+                ctx.moveTo(16, 4); ctx.lineTo(16, 8);
+                ctx.moveTo(4, 11); ctx.lineTo(20, 11);
+                break;
+            case "chart":
+                ctx.moveTo(5, 19); ctx.lineTo(19, 19);
+                ctx.moveTo(7, 15); ctx.lineTo(7, 11);
+                ctx.moveTo(12, 15); ctx.lineTo(12, 6);
+                ctx.moveTo(17, 15); ctx.lineTo(17, 9);
+                break;
+            case "book":
+                ctx.roundedRect(5, 4, 14, 16, 2, 2);
+                ctx.moveTo(9, 4); ctx.lineTo(9, 20);
+                ctx.moveTo(12, 9); ctx.lineTo(16, 9);
+                break;
+            case "garden":
+                ctx.moveTo(12, 20); ctx.lineTo(12, 11);
+                ctx.moveTo(12, 14); ctx.quadraticCurveTo(4, 14, 4, 6);
+                ctx.quadraticCurveTo(10, 6, 12, 11);
+                ctx.quadraticCurveTo(14, 4, 20, 4);
+                ctx.quadraticCurveTo(20, 12, 12, 14);
+                break;
+            }
+            ctx.stroke();
+        }
+    }
+
+    component NavButton: UiButton {
+        id: navButton
+        property string symbol: ""
+        quiet: true
+        ToolTip.visible: hovered && window.topNavigation && window.narrow
+        ToolTip.text: text
+        Accessible.name: text
+        width: window.sidebarVisible ? window.sidebarWidth - window.appearance.dp(24) : implicitWidth
+        implicitHeight: window.compactLayout ? window.appearance.dp(26)
+            : Math.max(implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
+        horizontalPadding: window.sidebarVisible ? window.appearance.dp(12) : 8
+        contentItem: RowLayout {
+            spacing: window.appearance.dp(7)
+            NavIcon {
+                visible: !!navButton.symbol
+                symbol: navButton.symbol
+                ink: navButton.highlighted ? window.appearance.colors.accent : window.appearance.colors.muted
+            }
+            Label {
+                visible: !(window.topNavigation && window.narrow && !!navButton.symbol)
+                Layout.fillWidth: true
+                text: navButton.text
+                font: navButton.font
+                elide: Text.ElideRight
+                horizontalAlignment: window.sidebarVisible ? Text.AlignLeft : Text.AlignHCenter
+                color: !navButton.enabled ? window.appearance.colors.muted
+                    : navButton.highlighted && window.appearance.usesSharedStyle
+                        ? window.appearance.colors.accent : window.appearance.colors.text
+            }
+        }
+    }
 
     property bool exiting: false
     function requestExit() {
@@ -88,16 +233,17 @@ ApplicationWindow {
     ].concat(window.backend.categories)
 
     property bool modalOpen: [
-        companionDialog, planningDialog, assistantDialog, systemDialog, appearanceDialog, backupDialog, restoreBackupDialog, attachmentDialog,
+        companionDialog, planningDialog, assistantDialog, systemDialog, regularDialog, appearanceDialog, backupDialog, restoreBackupDialog, attachmentDialog,
         exitFocusDialog, focusRecordEditor, focusEditor, taskEditor, renameEditor,
         weightEditor, deleteEditor, trashEditor, purgeEditor, attachmentPicker,
         backupFolderPicker, backupFilePicker
-    ].some(dialog => dialog.visible) || pomodoroPane.dialogsOpen || gardenPane.dialogsOpen
+    ].some(dialog => dialog.visible) || pomodoroPane.dialogsOpen || gardenPane.dialogsOpen || parametersMenu.visible
     property bool shortcutsEnabled: !window.backend.busy && !window.modalOpen
 
     function openAppearance() {
         appearanceTheme.currentIndex = appearanceDialog.themeKeys.indexOf(window.backend.appearance.theme);
         appearanceScale.currentIndex = appearanceDialog.scales.indexOf(window.backend.appearance.scale);
+        appearancePanel.currentIndex = appearanceDialog.panels.indexOf(window.backend.appearance.panel);
         appearanceDialog.attempted = false;
         appearanceDialog.open();
     }
@@ -186,18 +332,36 @@ ApplicationWindow {
     component AccentButton: Button {
         id: actionButton
         horizontalPadding: window.appearance.dp(18)
-        verticalPadding: window.appearance.dp(11)
+        verticalPadding: window.appearance.dp(window.compactLayout ? 7 : 11)
         contentItem: Label {
             text: actionButton.text
-            color: window.appearance.colors.onAccent
+            color: window.appearance.jungle && actionButton.enabled
+                ? window.appearance.colors.text : window.appearance.colors.onAccent
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            radius: window.appearance.dp(9)
-            color: !actionButton.enabled ? window.appearance.colors.disabled : actionButton.down ? window.appearance.colors.accentDown : actionButton.hovered ? window.appearance.colors.accentHover : window.appearance.colors.accentFill
+            radius: window.appearance.controlRadius(9)
+            color: {
+                const colors = window.appearance.colors;
+                if (!actionButton.enabled)
+                    return colors.disabled;
+                if (window.appearance.jungle)
+                    return actionButton.down ? colors.woodDown : actionButton.hovered ? colors.woodHover : colors.wood;
+                return actionButton.down ? colors.accentDown : actionButton.hovered ? colors.accentHover : colors.accentFill;
+            }
             border.width: actionButton.visualFocus ? 2 : 0
-            border.color: window.appearance.colors.border
+            border.color: window.appearance.jungle ? window.appearance.colors.accent
+                : window.appearance.usesSharedStyle ? window.appearance.colors.controlBorder : window.appearance.colors.border
+            Loader {
+                anchors.fill: parent
+                active: window.appearance.jungle && actionButton.enabled
+                sourceComponent: JungleWood {
+                    uiScale: window.appearance.scale
+                    hovered: actionButton.hovered
+                    pressed: actionButton.down
+                }
+            }
         }
     }
     component TaskProgress: ProgressBar {
@@ -220,12 +384,16 @@ ApplicationWindow {
             }
         }
     }
-    component EditorDialog: Dialog {
-        padding: window.appearance.dp(16)
-        background: Rectangle {
-            color: window.appearance.colors.surface
-            radius: window.appearance.dp(14)
-            border.color: window.appearance.colors.border
+    component EditorDialog: RitmDialog {
+        appearance: window.appearance
+        padding: window.appearance.dp(window.appearance.usesSharedStyle ? 20 : 16)
+        background: RitmControlBackground {
+            appearance: window.appearance
+            kind: "dialog"
+            legacyColor: window.appearance.colors.surface
+            legacyBorder: window.appearance.colors.border
+            legacyBorderWidth: 1
+            radius: window.appearance.dialogRadius(14)
         }
     }
     component Caption: Label {
@@ -245,7 +413,7 @@ ApplicationWindow {
             text: weightRow.modelData.title
             wrapMode: Text.Wrap
         }
-        TextField {
+        UiField {
             id: weightInput
             objectName: "weightInput_" + weightRow.index
             Layout.preferredWidth: window.appearance.dp(85)
@@ -264,6 +432,9 @@ ApplicationWindow {
         difficultyInput.text = data.difficulty || "";
         minutesInput.text = data.minutes || "";
         deadlineInput.text = data.deadline || "";
+        repeatEnabled.checked = !!data.repeatDays;
+        repeatInterval.text = data.repeatDays || "1";
+        repeatStart.text = data.repeatStart || window.backend.calendar.today;
         formCategory.currentIndex = Math.max(0, window.backend.categories.findIndex(x => x.id === data.categoryId) + 1);
         formCategory.editText = data.category || "";
         taskEditor.open();
@@ -292,6 +463,10 @@ ApplicationWindow {
             else if (window.closeWhenIdle) {
                 window.closeWhenIdle = false;
                 Qt.callLater(window.close);
+            }
+            if (!window.backend.busy && taskEditor.visible && window.backend.error && !titleInput.text.trim()) {
+                formScroll.contentItem.contentY = 0;
+                titleInput.forceActiveFocus();
             }
         }
         function onChanged() {
@@ -354,25 +529,301 @@ ApplicationWindow {
         }
     }
 
+    PomodoroPane {
+        id: pomodoroPane
+        parent: window.inlinePomodoro ? compactPomodoroSlot : fullPomodoroSlot
+        width: parent.width
+        height: implicitHeight
+        forceCompact: window.inlinePomodoro
+        visible: window.page !== "garden"
+        backend: window.backend
+        appearance: window.appearance
+    }
+
+    Flow {
+        id: navigation
+        parent: window.sidebarVisible ? sidebarNavSlot : duskNavSlot
+        width: parent.width
+        spacing: window.appearance.dp(4)
+        NavButton {
+            objectName: "tasksPageButton"
+            symbol: "tasks"
+            text: qsTr("Задачи")
+            highlighted: window.page === "tasks"
+            onClicked: window.page = "tasks"
+        }
+        NavButton {
+            objectName: "calendarPageButton"
+            symbol: "calendar"
+            text: qsTr("Календарь")
+            highlighted: window.page === "calendar"
+            onClicked: window.page = "calendar"
+        }
+        NavButton {
+            objectName: "statisticsPageButton"
+            symbol: "chart"
+            text: qsTr("Статистика")
+            highlighted: window.page === "statistics"
+            onClicked: window.page = "statistics"
+        }
+        NavButton {
+            objectName: "materialsPageButton"
+            symbol: "book"
+            text: qsTr("Материалы")
+            highlighted: window.page === "materials"
+            onClicked: window.page = "materials"
+        }
+        NavButton {
+            objectName: "gardenButton"
+            symbol: "garden"
+            text: qsTr("Сад")
+            enabled: !window.backend.busy
+            highlighted: window.page === "garden"
+            onClicked: window.page = "garden"
+        }
+        Rectangle {
+            visible: window.sidebarVisible
+            width: window.appearance.dp(160)
+            height: 1
+            color: window.appearance.colors.border
+        }
+        NavButton {
+            objectName: "assistantButton"
+            text: window.assistant && window.assistant.state.provider !== "mock" ? qsTr("Помощник") : qsTr("Помощник (тест)")
+            visible: !!window.assistant
+            enabled: !window.backend.busy
+            onClicked: assistantDialog.open()
+        }
+        NavButton {
+            objectName: "parametersButton"
+            text: qsTr("Параметры")
+            enabled: !window.backend.busy
+            highlighted: parametersMenu.visible
+            onClicked: parametersMenu.visible ? parametersMenu.close() : parametersMenu.open()
+            Menu {
+                id: parametersMenu
+                objectName: "parametersMenu"
+                focus: true
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                onOpened: currentIndex = 0
+                y: parent.height
+                width: window.appearance.dp(220)
+                padding: window.appearance.dp(10)
+                background: RitmControlBackground {
+                    appearance: window.appearance
+                    kind: "dialog"
+                    legacyColor: window.appearance.colors.surface
+                    legacyBorder: window.appearance.colors.controlBorder
+                    legacyBorderWidth: 1
+                }
+                MenuItem {
+                    objectName: "backupsButton"
+                    text: qsTr("Копии")
+                    enabled: !window.backend.busy
+                    onTriggered: {
+                        backupDialog.attempted = false;
+                        backupDialog.open();
+                    }
+                }
+                MenuItem {
+                    objectName: "systemButton"
+                    visible: !!window.desktop
+                    text: qsTr("Приложение")
+                    enabled: !window.backend.busy
+                    onTriggered: {
+                        pauseOnSystem.checked = window.backend.pauseOnSystem;
+                        autoStart.checked = window.desktop.settings.enabled;
+                        hiddenStart.checked = window.desktop.settings.hidden;
+                        systemDialog.open();
+                    }
+                }
+                MenuItem {
+                    objectName: "regularTasksButton"
+                    text: qsTr("Регулярные задачи")
+                    enabled: !window.backend.busy
+                    onTriggered: regularDialog.open()
+                }
+                MenuItem {
+                    objectName: "appearanceButton"
+                    text: qsTr("Вид")
+                    enabled: !window.backend.busy
+                    onTriggered: window.openAppearance()
+                }
+                MenuItem {
+                    objectName: "companionButton"
+                    visible: !!window.companion
+                    text: qsTr("Компаньон")
+                    enabled: !window.backend.busy
+                    onTriggered: {
+                        petEnabled.checked = window.companion.state.enabled;
+                        petChoice.currentIndex = companionDialog.keys.indexOf(window.companion.state.pet);
+                        petSize.currentIndex = companionDialog.sizes.indexOf(window.companion.state.size);
+                        petMuted.checked = window.companion.state.muted;
+                        petFrequency.currentIndex = companionDialog.frequencies.indexOf(window.companion.state.frequency);
+                        petBreak.value = window.companion.state.break_minutes;
+                        petReducedMotion.checked = window.companion.state.reduce_motion;
+                        petFullscreen.checked = window.companion.state.hide_fullscreen;
+                        companionDialog.open();
+                    }
+                }
+            }
+        }
+    }
+
+    HoverHandler {
+        id: skyPointer
+        enabled: window.appearance.observatory && !window.appearance.reduceMotion
+        blocking: false
+    }
+    Loader {
+        parent: Overlay.overlay
+        anchors.fill: parent
+        z: 10000
+        enabled: false
+        active: window.appearance.jungle
+        sourceComponent: JungleRain {
+            moving: window.active && window.visible && !window.appearance.reduceMotion
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        anchors.leftMargin: window.sidebarWidth
+        active: window.appearance.observatory
+        sourceComponent: ObservatorySky {
+            appearance: window.appearance
+            moving: window.active && window.visible && !appearance.reduceMotion
+            pointerX: skyPointer.hovered ? skyPointer.point.position.x - window.sidebarWidth : -1000
+            pointerY: skyPointer.hovered ? skyPointer.point.position.y : -1000
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        anchors.leftMargin: window.sidebarWidth
+        active: window.appearance.jungle
+        sourceComponent: JungleCanopy {
+            appearance: window.appearance
+            moving: window.active && window.visible && !appearance.reduceMotion
+        }
+    }
+
+    Rectangle {
+        objectName: "workspaceSidebar"
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: window.sidebarWidth
+        visible: window.sidebarVisible
+        color: window.appearance.usesSharedStyle ? window.appearance.colors.sidebar : "transparent"
+        Loader {
+            objectName: "jungleCornerFernLoader"
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: Math.min(window.appearance.dp(208), sidebarFiller.height)
+            active: window.appearance.jungle && window.sidebarVisible
+                && height >= window.appearance.dp(92)
+            sourceComponent: Item {
+                clip: true
+                Image {
+                    objectName: "jungleCornerFern"
+                    anchors.left: parent.left
+                    anchors.leftMargin: -window.appearance.dp(8)
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: -window.appearance.dp(8)
+                    width: parent.width
+                    height: parent.height
+                    horizontalAlignment: Image.AlignLeft
+                    verticalAlignment: Image.AlignBottom
+                    fillMode: Image.PreserveAspectFit
+                    mipmap: true
+                    source: "jungle/corner-fern.png"
+                }
+            }
+        }
+        Rectangle {
+            anchors.right: parent.right
+            height: parent.height
+            width: 1
+            color: window.appearance.colors.border
+        }
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: window.appearance.dp(12)
+            spacing: window.appearance.dp(14)
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: window.appearance.dp(8)
+                Layout.topMargin: window.appearance.dp(6)
+                spacing: window.appearance.dp(10)
+                Rectangle {
+                    implicitWidth: window.appearance.dp(32)
+                    implicitHeight: implicitWidth
+                    radius: window.appearance.dp(9)
+                    color: window.appearance.colors.selection
+                    NavIcon {
+                        anchors.centerIn: parent
+                        width: implicitWidth
+                        height: implicitHeight
+                        symbol: "logo"
+                        ink: window.appearance.colors.accent
+                    }
+                }
+                Label {
+                    text: qsTr("Ритм")
+                    font.pixelSize: window.appearance.dp(19)
+                    font.weight: Font.DemiBold
+                }
+            }
+            Item {
+                id: sidebarNavSlot
+                Layout.fillWidth: true
+                implicitHeight: navigation.implicitHeight
+            }
+            Item {
+                id: sidebarFiller
+                Layout.fillHeight: true
+            }
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: window.appearance.dp(window.narrow ? 16 : 24)
-        spacing: window.appearance.dp(16)
+        anchors.margins: window.appearance.dp(window.compactLayout ? 12 : window.narrow ? 16 : window.appearance.dusk ? 34 : 24)
+        anchors.leftMargin: window.sidebarWidth + anchors.margins
+        spacing: window.appearance.dp(window.compactLayout ? 7 : window.appearance.usesSharedStyle ? 12 : 16)
+        RowLayout {
+            visible: window.topNavigation
+            Layout.fillWidth: true
+            spacing: window.appearance.dp(22)
+            RowLayout {
+                visible: !window.narrow
+                spacing: window.appearance.dp(9)
+                Rectangle {
+                    implicitWidth: window.appearance.dp(30)
+                    implicitHeight: implicitWidth
+                    radius: window.appearance.dp(9)
+                    color: window.appearance.colors.selection
+                    NavIcon {
+                        anchors.centerIn: parent
+                        symbol: "logo"
+                        ink: window.appearance.colors.accent
+                    }
+                }
+                Label {
+                    text: qsTr("Ритм")
+                    font.weight: Font.DemiBold
+                }
+            }
+            Item {
+                id: duskNavSlot
+                objectName: "duskNavigation"
+                Layout.fillWidth: true
+                implicitHeight: navigation.implicitHeight
+            }
+        }
         RowLayout {
             visible: window.page !== "garden" || !window.narrow
             Layout.fillWidth: true
-            Rectangle {
-                implicitWidth: window.appearance.dp(44)
-                implicitHeight: window.appearance.dp(44)
-                radius: window.appearance.dp(14)
-                color: window.appearance.colors.accentFill
-                Label {
-                    anchors.centerIn: parent
-                    text: "Р"
-                    color: window.appearance.colors.onAccent
-                    font.pixelSize: window.appearance.dp(26)
-                }
-            }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: window.appearance.dp(2)
@@ -382,23 +833,30 @@ ApplicationWindow {
                     text: window.page === "tasks" ? qsTr("Мои задачи")
                         : window.page === "calendar" ? qsTr("Календарь")
                         : window.page === "statistics" ? qsTr("Статистика") : window.page === "garden" ? qsTr("Сад") : qsTr("Материалы")
-                    font.pixelSize: window.appearance.dp(25)
+                    font.pixelSize: window.appearance.dp(window.compactLayout ? 22 : window.appearance.usesSharedStyle ? 30 : 25)
                     font.weight: Font.DemiBold
                     color: window.appearance.colors.text
                 }
                 Caption {
-                    visible: !window.narrow
+                    visible: window.appearance.usesSharedStyle && window.page === "tasks" && !window.narrow
+                    text: new Date().toLocaleDateString(Qt.locale("ru_RU"), "dddd, d MMMM")
+                }
+                Caption {
+                    visible: !window.narrow && !window.appearance.usesSharedStyle
                     text: qsTr("Большая работа начинается с маленького шага")
                 }
-            }
-            Item {
-                Layout.fillWidth: true
             }
             BusyIndicator {
                 running: window.backend.busy
                 visible: running
                 implicitWidth: window.appearance.dp(30)
                 implicitHeight: window.appearance.dp(30)
+            }
+            Item {
+                id: compactPomodoroSlot
+                visible: window.inlinePomodoro
+                implicitWidth: visible ? pomodoroPane.implicitWidth : 0
+                implicitHeight: visible ? pomodoroPane.implicitHeight : 0
             }
             AccentButton {
                 objectName: "newTaskButton"
@@ -407,102 +865,20 @@ ApplicationWindow {
                 onClicked: window.editTask({})
             }
         }
-        Flow {
-            Layout.fillWidth: true
-            spacing: window.appearance.dp(4)
-            Button {
-                objectName: "tasksPageButton"
-                text: qsTr("Задачи")
-                highlighted: window.page === "tasks"
-                onClicked: window.page = "tasks"
-            }
-            Button {
-                objectName: "calendarPageButton"
-                text: qsTr("Календарь")
-                highlighted: window.page === "calendar"
-                onClicked: window.page = "calendar"
-            }
-            Button {
-                objectName: "statisticsPageButton"
-                text: qsTr("Статистика")
-                highlighted: window.page === "statistics"
-                onClicked: window.page = "statistics"
-            }
-            Button {
-                objectName: "materialsPageButton"
-                text: qsTr("Материалы")
-                highlighted: window.page === "materials"
-                onClicked: window.page = "materials"
-            }
-            Button {
-                objectName: "backupsButton"
-                text: qsTr("Копии")
-                enabled: !window.backend.busy
-                onClicked: {
-                    backupDialog.attempted = false;
-                    backupDialog.open();
-                }
-            }
-            Button {
-                objectName: "assistantButton"
-                text: window.assistant && window.assistant.state.provider !== "mock" ? qsTr("Помощник") : qsTr("Помощник (тест)")
-                visible: !!window.assistant
-                enabled: !window.backend.busy
-                onClicked: assistantDialog.open()
-            }
-            Button {
-                objectName: "systemButton"
-                text: qsTr("Приложение")
-                visible: !!window.desktop
-                onClicked: {
-                    pauseOnSystem.checked = window.backend.pauseOnSystem;
-                    autoStart.checked = window.desktop.settings.enabled;
-                    hiddenStart.checked = window.desktop.settings.hidden;
-                    systemDialog.open();
-                }
-            }
-            Button {
-                objectName: "companionButton"
-                text: qsTr("Компаньон")
-                visible: !!window.companion
-                onClicked: {
-                    petEnabled.checked = window.companion.state.enabled;
-                    petChoice.currentIndex = companionDialog.keys.indexOf(window.companion.state.pet);
-                    petSize.currentIndex = companionDialog.sizes.indexOf(window.companion.state.size);
-                    petMuted.checked = window.companion.state.muted;
-                    petFrequency.currentIndex = companionDialog.frequencies.indexOf(window.companion.state.frequency);
-                    petBreak.value = window.companion.state.break_minutes;
-                    petReducedMotion.checked = window.companion.state.reduce_motion;
-                    petFullscreen.checked = window.companion.state.hide_fullscreen;
-                    companionDialog.open();
-                }
-            }
-            Button {
-                objectName: "gardenButton"
-                text: qsTr("Сад")
-                enabled: !window.backend.busy
-                highlighted: window.page === "garden"
-                onClicked: window.page = "garden"
-            }
-            Button {
-                objectName: "appearanceButton"
-                text: qsTr("Вид")
-                enabled: !window.backend.busy
-                onClicked: window.openAppearance()
-            }
-        }
         Caption {
             Layout.fillWidth: true
             visible: !!window.desktop && !window.desktop.trayAvailable
             wrapMode: Text.Wrap
-            text: qsTr("Трей недоступен: крестик завершает приложение. Настройки запуска — в меню «Приложение».")
+            text: window.topNavigation && window.narrow
+                ? qsTr("Трей недоступен: крестик завершает приложение.")
+                : qsTr("Трей недоступен: крестик завершает приложение. Настройки запуска — в меню «Приложение».")
         }
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: errorRow.implicitHeight + window.appearance.dp(20)
             radius: window.appearance.dp(10)
             color: window.appearance.colors.warningSurface
-            visible: window.backend.error.length > 0
+            visible: window.backend.error.length > 0 && !(window.appearance.usesSharedStyle && taskEditor.visible)
             RowLayout {
                 id: errorRow
                 anchors.fill: parent
@@ -513,20 +889,19 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     color: window.appearance.colors.warning
                 }
-                Button {
+                UiButton {
                     text: qsTr("Обновить")
                     enabled: !window.backend.busy
                     onClicked: window.backend.reload()
                 }
             }
         }
-        PomodoroPane {
-            id: pomodoroPane
-            visible: window.page !== "garden"
+        Item {
+            id: fullPomodoroSlot
+            visible: window.page !== "garden" && !window.inlinePomodoro
             Layout.fillWidth: true
             Layout.maximumWidth: Infinity
-            backend: window.backend
-            appearance: window.appearance
+            implicitHeight: pomodoroPane.implicitHeight
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -547,21 +922,21 @@ ApplicationWindow {
                         ? " / " + window.activeFocus.target : "")
                     font.weight: Font.DemiBold
                 }
-                Button {
+                UiButton {
                     visible: !window.activeFocus.recovery
                     objectName: "focusPauseResume"
                     text: window.activeFocus.paused ? qsTr("Продолжить") : qsTr("Пауза")
                     enabled: !window.backend.busy
                     onClicked: window.backend.changeFocus(window.activeFocus.paused ? "resume" : "pause")
                 }
-                Button {
+                UiButton {
                     visible: !window.activeFocus.recovery
                     objectName: "finishFocusButton"
                     text: qsTr("Завершить")
                     enabled: !window.backend.busy
                     onClicked: window.backend.changeFocus("finish")
                 }
-                Button {
+                UiButton {
                     objectName: "reviewFocusButton"
                     visible: !!window.activeFocus.recovery
                     enabled: !window.backend.busy
@@ -577,7 +952,7 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     text: qsTr("Плановое время вышло. Можно завершить сессию или продолжить.")
                 }
-                Button {
+                UiButton {
                     objectName: "focusOvertimeButton"
                     text: qsTr("Продолжить сверх плана")
                     enabled: !window.backend.busy
@@ -585,12 +960,61 @@ ApplicationWindow {
                 }
             }
         }
-        ColumnLayout {
+        Rectangle {
+            id: taskWeek
+            objectName: "taskWeekSummary"
+            readonly property var week: window.backend.statistics.currentWeek || ({})
+            visible: window.appearance.usesSharedStyle && window.page === "tasks"
+                && !window.narrow && window.height >= window.appearance.dp(620)
+            Layout.fillWidth: true
+            implicitHeight: weekRow.implicitHeight + window.appearance.dp(20)
+            color: window.appearance.colors.surface
+            radius: window.appearance.controlRadius(12)
+            border.color: window.appearance.colors.border
+            RowLayout {
+                id: weekRow
+                anchors.fill: parent
+                anchors.margins: window.appearance.dp(12)
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: window.appearance.dp(3)
+                    Label {
+                        text: qsTr("Прогресс недели")
+                        font.weight: Font.DemiBold
+                    }
+                    Caption {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: (taskWeek.week.period || "") + " · "
+                            + (taskWeek.week.taskCount ? qsTr("Задач со сроком: %1").arg(taskWeek.week.taskCount)
+                                : qsTr("Нет задач со сроком"))
+                    }
+                }
+                ColumnLayout {
+                    Layout.preferredWidth: window.appearance.dp(180)
+                    spacing: window.appearance.dp(4)
+                    visible: !!taskWeek.week.taskCount
+                    Label {
+                        Layout.alignment: Qt.AlignRight
+                        text: (taskWeek.week.percentText || "") + "%"
+                        color: window.appearance.colors.accent
+                        font.weight: Font.DemiBold
+                    }
+                    TaskProgress {
+                        Layout.fillWidth: true
+                        value: taskWeek.week.percent || 0
+                    }
+                }
+            }
+        }
+        GridLayout {
             Layout.fillWidth: true
             visible: window.page === "tasks" && (!window.narrow || !window.hasTask || !window.detailOpen)
             enabled: !window.backend.busy
-            spacing: window.appearance.dp(8)
-            TextField {
+            columns: window.appearance.usesSharedStyle && !window.narrow ? 2 : 1
+            columnSpacing: window.appearance.dp(8)
+            rowSpacing: window.appearance.dp(8)
+            UiField {
                 id: searchInput
                 objectName: "searchInput"
                 Layout.fillWidth: true
@@ -599,14 +1023,14 @@ ApplicationWindow {
             }
             RowLayout {
                 Layout.fillWidth: true
-                ComboBox {
+                UiCombo {
                     id: statusFilter
                     objectName: "statusFilter"
                     Layout.preferredWidth: window.appearance.dp(155)
                     model: [qsTr("Активные"), qsTr("Выполненные"), qsTr("Все задачи")]
                     onActivated: window.filterList()
                 }
-                ComboBox {
+                UiCombo {
                     id: categoryFilter
                     objectName: "categoryFilter"
                     Layout.fillWidth: true
@@ -615,7 +1039,7 @@ ApplicationWindow {
                     currentIndex: Math.max(0, window.categoryOptions.findIndex(x => x.id === window.backend.categoryFilter))
                     onActivated: index => window.backend.setFilters(searchInput.text, ["active", "completed", "all"][statusFilter.currentIndex], window.categoryOptions[index].id)
                 }
-                Button {
+                UiButton {
                     objectName: "trashButton"
                     text: qsTr("Корзина") + " (" + window.backend.trash.length + ")"
                     enabled: !window.backend.busy
@@ -644,9 +1068,28 @@ ApplicationWindow {
                     }
                 }
             }
-            Caption {
+            Pane {
                 visible: window.backend.materials.length === 0
-                text: qsTr("Материалов пока нет")
+                Layout.fillWidth: true
+                padding: window.appearance.usesSharedStyle ? window.appearance.dp(14) : 0
+                background: Rectangle {
+                    visible: window.appearance.usesSharedStyle
+                    color: window.appearance.colors.surface
+                    border.color: window.appearance.colors.border
+                    radius: window.appearance.controlRadius(12)
+                }
+                contentItem: RowLayout {
+                    spacing: window.appearance.dp(9)
+                    NavIcon {
+                        visible: window.appearance.usesSharedStyle
+                        symbol: "book"
+                        ink: window.appearance.colors.accent
+                    }
+                    Caption {
+                        Layout.fillWidth: true
+                        text: qsTr("Материалов пока нет")
+                    }
+                }
             }
             ListView {
                 Layout.fillWidth: true
@@ -655,21 +1098,30 @@ ApplicationWindow {
                 spacing: window.appearance.dp(6)
                 model: window.backend.materials
                 ScrollBar.vertical: ScrollBar {}
-                delegate: RowLayout {
+                delegate: Pane {
                     id: materialRow
                     required property var modelData
                     width: ListView.view.width - window.appearance.dp(12)
-                    Label {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        text: materialRow.modelData.name
-                        elide: Text.ElideMiddle
+                    padding: window.appearance.usesSharedStyle ? window.appearance.dp(10) : 0
+                    background: Rectangle {
+                        visible: window.appearance.usesSharedStyle
+                        color: window.appearance.colors.surface
+                        radius: window.appearance.controlRadius(12)
+                        border.color: window.appearance.colors.border
                     }
-                    Button {
-                        objectName: "openMaterial_" + materialRow.modelData.id
-                        text: qsTr("Открыть")
-                        enabled: !window.backend.busy
-                        onClicked: window.backend.openAttachment(materialRow.modelData.id)
+                    contentItem: RowLayout {
+                        Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: materialRow.modelData.name
+                            elide: Text.ElideMiddle
+                        }
+                        UiButton {
+                            objectName: "openMaterial_" + materialRow.modelData.id
+                            text: qsTr("Открыть")
+                            enabled: !window.backend.busy
+                            onClicked: window.backend.openAttachment(materialRow.modelData.id)
+                        }
                     }
                 }
             }
@@ -723,21 +1175,21 @@ ApplicationWindow {
             enabled: !window.backend.busy
             Rectangle {
                 objectName: "listPanel"
-                Layout.preferredWidth: window.appearance.dp(310)
-                Layout.fillWidth: window.narrow
+                Layout.preferredWidth: window.appearance.dp(window.appearance.dusk && !window.narrow ? 680 : window.appearance.usesSharedStyle && !window.narrow ? 520 : 310)
+                Layout.fillWidth: window.narrow || window.appearance.usesSharedStyle
                 Layout.fillHeight: true
                 visible: !window.narrow || !window.hasTask || !window.detailOpen
-                color: window.appearance.colors.panel
+                color: window.appearance.usesSharedStyle ? "transparent" : window.appearance.colors.panel
                 radius: window.appearance.dp(16)
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: window.appearance.dp(12)
-                    spacing: window.appearance.dp(12)
+                    anchors.margins: window.appearance.dp(window.appearance.usesSharedStyle ? 0 : 12)
+                    spacing: window.appearance.dp(window.appearance.usesSharedStyle ? 8 : 12)
                     RowLayout {
                         Layout.fillWidth: true
                         Caption {
-                            text: qsTr("ЗАДАЧИ")
-                            font.letterSpacing: 1
+                            text: window.appearance.usesSharedStyle ? qsTr("Задачи") : qsTr("ЗАДАЧИ")
+                            font.letterSpacing: window.appearance.usesSharedStyle ? 0 : 1
                         }
                         Item {
                             Layout.fillWidth: true
@@ -769,15 +1221,22 @@ ApplicationWindow {
                             required property int index
                             objectName: "taskRow_" + index
                             width: ListView.view.width
+                            readonly property bool selected: modelData.id === window.current.id
                             height: taskRowContent.implicitHeight + window.appearance.dp(24)
                             onClicked: {
                                 window.backend.selectTask(modelData.id);
                                 window.detailOpen = true;
                             }
                             background: Rectangle {
-                                radius: window.appearance.dp(12)
-                                color: taskRow.modelData.overdue ? window.appearance.colors.warningSurface : taskRow.modelData.id === window.current.id ? window.appearance.colors.surface : taskRow.hovered ? window.appearance.colors.raised : "transparent"
-                                border.color: taskRow.modelData.id === window.current.id ? window.appearance.colors.border : "transparent"
+                                radius: window.appearance.controlRadius(12)
+                                color: window.appearance.usesSharedStyle
+                                    ? (taskRow.selected ? window.appearance.colors.selection : taskRow.hovered
+                                        ? window.appearance.colors.raised : window.appearance.dusk ? "transparent" : window.appearance.colors.surface)
+                                    : taskRow.modelData.overdue ? window.appearance.colors.warningSurface
+                                        : taskRow.selected ? window.appearance.colors.surface
+                                        : taskRow.hovered ? window.appearance.colors.raised : "transparent"
+                                border.color: taskRow.visualFocus && window.appearance.usesSharedStyle ? window.appearance.colors.accent
+                                    : taskRow.selected ? window.appearance.colors.border : "transparent"
                             }
                             contentItem: ColumnLayout {
                                 id: taskRowContent
@@ -797,24 +1256,58 @@ ApplicationWindow {
                                     wrapMode: Text.Wrap
                                     color: window.appearance.colors.text
                                 }
-                                Caption {
+                                GridLayout {
+                                    visible: window.appearance.usesSharedStyle
                                     Layout.fillWidth: true
-                                    text: (taskRow.modelData.overdue ? qsTr("Просрочено · ") : taskRow.modelData.deadline ? qsTr("До ") : "") + (taskRow.modelData.deadline || qsTr("Без дедлайна"))
+                                    columns: 2
+                                    columnSpacing: window.appearance.dp(10)
+                                    rowSpacing: window.appearance.dp(4)
+                                    Caption {
+                                        Layout.fillWidth: true
+                                        color: taskRow.modelData.overdue ? window.appearance.colors.warning : window.appearance.colors.muted
+                                        textFormat: Text.PlainText
+                                        text: (taskRow.modelData.category ? taskRow.modelData.category + " · " : "")
+                                            + (taskRow.modelData.overdue ? qsTr("Просрочено · ")
+                                                : taskRow.modelData.deadline ? qsTr("До ") : "")
+                                            + (taskRow.modelData.repeatDays ? qsTr("Каждые %1 дн. · без просрочки").arg(taskRow.modelData.repeatDays) : taskRow.modelData.deadline || qsTr("Без дедлайна"))
+                                        wrapMode: Text.Wrap
+                                    }
+                                    ColumnLayout {
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                        spacing: window.appearance.dp(3)
+                                        Caption {
+                                            Layout.alignment: Qt.AlignRight
+                                            text: taskRow.modelData.completed ? qsTr("Выполнено") : taskRow.modelData.progressText + "%"
+                                            color: taskRow.selected && window.appearance.usesSharedStyle ? window.appearance.colors.accent : window.appearance.colors.muted
+                                        }
+                                        TaskProgress {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: window.appearance.dp(62)
+                                            value: taskRow.modelData.progress
+                                        }
+                                    }
+                                }
+                                Caption {
+                                    visible: !window.appearance.usesSharedStyle
+                                    Layout.fillWidth: true
+                                    text: (taskRow.modelData.overdue ? qsTr("Просрочено · ") : taskRow.modelData.deadline ? qsTr("До ") : "") + (taskRow.modelData.repeatDays ? qsTr("Каждые %1 дн. · без просрочки").arg(taskRow.modelData.repeatDays) : taskRow.modelData.deadline || qsTr("Без дедлайна"))
                                     wrapMode: Text.Wrap
                                 }
                                 Caption {
-                                    visible: !!taskRow.modelData.category
+                                    visible: !window.appearance.usesSharedStyle && !!taskRow.modelData.category
                                     textFormat: Text.PlainText
                                     text: taskRow.modelData.category
                                 }
                                 TaskProgress {
+                                    visible: !window.appearance.usesSharedStyle
                                     Layout.fillWidth: true
                                     value: taskRow.modelData.progress
                                 }
                                 Caption {
+                                    visible: !window.appearance.usesSharedStyle
                                     text: taskRow.modelData.completed ? qsTr("Выполнено") : taskRow.modelData.progressText + qsTr("% · В работе")
                                 }
-                                Button {
+                                UiButton {
                                     objectName: "expandTask_" + taskRow.index
                                     visible: taskRow.modelData.subtasks.length > 0
                                     text: taskRow.modelData.expanded ? qsTr("Скрыть шаги") : qsTr("Показать шаги")
@@ -854,11 +1347,13 @@ ApplicationWindow {
             }
             Rectangle {
                 Layout.fillWidth: true
+                Layout.preferredWidth: window.appearance.usesSharedStyle ? window.appearance.dp(342) : -1
                 Layout.fillHeight: true
                 objectName: "detailPanel"
                 visible: !window.narrow || (window.hasTask && window.detailOpen)
                 color: window.appearance.colors.surface
-                radius: window.appearance.dp(18)
+                radius: window.appearance.controlRadius(18)
+                border.color: window.appearance.usesSharedStyle ? window.appearance.colors.border : "transparent"
                 Label {
                     anchors.centerIn: parent
                     width: parent.width - window.appearance.dp(40)
@@ -877,12 +1372,17 @@ ApplicationWindow {
                     visible: window.hasTask
                     clip: true
                     contentWidth: availableWidth
+                    rightPadding: window.appearance.usesSharedStyle ? window.appearance.dp(16) : 0
+                    ScrollBar.vertical.objectName: "detailScrollBar"
+                    ScrollBar.vertical.palette.mid: window.appearance.colors.scrollbar ?? window.palette.mid
+                    ScrollBar.vertical.palette.dark: window.appearance.colors.scrollbar ?? window.palette.dark
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                     ColumnLayout {
                         width: detailScroll.availableWidth
-                        spacing: window.appearance.dp(16)
+                        spacing: window.appearance.dp(window.appearance.usesSharedStyle ? 12 : 16)
                         RowLayout {
                             Layout.fillWidth: true
-                            Button {
+                            UiButton {
                                 objectName: "backToListButton"
                                 visible: window.narrow
                                 text: qsTr("← К списку")
@@ -890,18 +1390,20 @@ ApplicationWindow {
                             }
                             Caption {
                                 color: window.backend.selectedOverdue ? window.appearance.colors.warning : window.appearance.colors.muted
-                                text: window.backend.selectedOverdue ? qsTr("ПРОСРОЧЕНО") : window.current.completed ? qsTr("ВЫПОЛНЕНО") : qsTr("В РАБОТЕ")
-                                font.letterSpacing: 1
+                                text: window.appearance.usesSharedStyle
+                                    ? (window.backend.selectedOverdue ? qsTr("Просрочено") : window.current.completed ? qsTr("Выполнено") : qsTr("В работе"))
+                                    : (window.backend.selectedOverdue ? qsTr("ПРОСРОЧЕНО") : window.current.completed ? qsTr("ВЫПОЛНЕНО") : qsTr("В РАБОТЕ"))
+                                font.letterSpacing: window.appearance.usesSharedStyle ? 0 : 1
                             }
                             Item {
                                 Layout.fillWidth: true
                             }
-                            ToolButton {
+                            UiButton {
                                 objectName: "deleteTaskButton"
                                 text: qsTr("Удалить")
                                 onClicked: window.askDelete(window.current)
                             }
-                            Button {
+                            UiButton {
                                 objectName: "editTaskButton"
                                 text: qsTr("Изменить")
                                 onClicked: window.editTask(window.current)
@@ -917,12 +1419,12 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
                             text: window.current.title || ""
-                            font.pixelSize: window.appearance.dp(27)
+                            font.pixelSize: window.appearance.dp(window.appearance.usesSharedStyle ? 22 : 27)
                             font.weight: Font.DemiBold
                             wrapMode: Text.Wrap
                             color: window.appearance.colors.text
                         }
-                        Button {
+                        UiButton {
                             objectName: "taskAttachments"
                             text: qsTr("Вложения (%1)").arg((window.backend.attachments[window.current.id] || []).length)
                             onClicked: window.showAttachments(window.current)
@@ -937,7 +1439,7 @@ ApplicationWindow {
                         }
                         Repeater {
                             model: window.current.sourceUrls || []
-                            delegate: Button {
+                            delegate: UiButton {
                                 required property string modelData
                                 required property int index
                                 objectName: "taskSourceLink_" + index
@@ -960,7 +1462,7 @@ ApplicationWindow {
                                 text: window.current.minutes ? qsTr("Ожидается: ") + window.current.minutes + qsTr(" мин") : qsTr("Время не задано")
                             }
                             Caption {
-                                text: window.current.deadline ? qsTr("До ") + window.current.deadline : qsTr("Без дедлайна")
+                                text: window.current.repeatDays ? qsTr("Каждые %1 дн. · %2 · без просрочки").arg(window.current.repeatDays).arg(window.current.repeatDay) : window.current.deadline ? qsTr("До ") + window.current.deadline : qsTr("Без дедлайна")
                             }
                         }
                         RowLayout {
@@ -970,7 +1472,7 @@ ApplicationWindow {
                                 text: qsTr("Запланировано: ") + (window.current.plannedText || "0 мин")
                                 wrapMode: Text.Wrap
                             }
-                            Button {
+                            UiButton {
                                 objectName: "planTaskButton"
                                 text: qsTr("+ Блок")
                                 enabled: !window.current.completed
@@ -987,7 +1489,7 @@ ApplicationWindow {
                                 wrapMode: Text.Wrap
                                 text: qsTr("Затрачено: ") + (window.current.focusTotal || "00:00:00")
                             }
-                            Button {
+                            UiButton {
                                 objectName: "startFocusButton"
                                 enabled: !window.activeFocus.recovery
                                     && ["idle", "work"].includes(window.backend.pomodoro.phase)
@@ -1001,7 +1503,7 @@ ApplicationWindow {
                                 }
                             }
                         }
-                        Button {
+                        UiButton {
                             id: focusHistoryToggle
                             objectName: "focusHistoryButton"
                             checkable: true
@@ -1010,7 +1512,7 @@ ApplicationWindow {
                         ColumnLayout {
                             Layout.fillWidth: true
                             visible: focusHistoryToggle.checked
-                            Button {
+                            UiButton {
                                 objectName: "addFocusRecordButton"
                                 text: qsTr("+ Запись вручную")
                                 onClicked: focusRecordEditor.prepare("manual", {})
@@ -1031,7 +1533,7 @@ ApplicationWindow {
                                         text: historyRow.modelData.started + " · " + historyRow.modelData.elapsed
                                             + (historyRow.modelData.days ? "\n" + historyRow.modelData.days : "")
                                     }
-                                    ToolButton {
+                                    UiTool {
                                         objectName: "editFocusRecord_" + historyRow.modelData.id
                                         text: qsTr("Исправить")
                                         onClicked: focusRecordEditor.prepare("edit", historyRow.modelData)
@@ -1053,7 +1555,7 @@ ApplicationWindow {
                                 color: window.appearance.colors.accent
                             }
                         }
-                        CheckBox {
+                        UiCheck {
                             objectName: "taskComplete"
                             text: qsTr("Задача выполнена")
                             checked: window.current.completed || false
@@ -1076,7 +1578,7 @@ ApplicationWindow {
                             Item {
                                 Layout.fillWidth: true
                             }
-                            Button {
+                            UiButton {
                                 objectName: "weightsButton"
                                 text: qsTr("Веса")
                                 enabled: window.hasTask && window.current.subtasks.length > 0
@@ -1108,7 +1610,7 @@ ApplicationWindow {
                                     spacing: window.appearance.dp(6)
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        CheckBox {
+                                        UiCheck {
                                             objectName: "branchCheck_" + branch.index
                                             checked: branch.modelData.completed
                                             nextCheckState: () => branch.modelData.completed ? Qt.Checked : Qt.Unchecked
@@ -1122,22 +1624,27 @@ ApplicationWindow {
                                             color: window.appearance.colors.text
                                             font.weight: Font.Medium
                                         }
+                                    }
+                                    Flow {
+                                        Layout.fillWidth: true
+                                        Layout.leftMargin: window.appearance.dp(38)
+                                        spacing: window.appearance.dp(6)
                                         Caption {
                                             text: branch.modelData.weight + "%"
                                         }
-                                        ToolButton {
+                                        UiTool {
                                             text: "⋯"
                                             objectName: "renameBranch_" + branch.index
                                             Accessible.name: qsTr("Переименовать подзадачу")
                                             onClicked: window.renameNode(branch.modelData)
                                         }
-                                        ToolButton {
+                                        UiTool {
                                             objectName: "branchAttachments_" + branch.index
                                             text: qsTr("Файлы")
                                             Accessible.name: qsTr("Вложения подзадачи")
                                             onClicked: window.showAttachments(branch.modelData)
                                         }
-                                        ToolButton {
+                                        UiTool {
                                             objectName: "deleteBranch_" + branch.index
                                             text: "×"
                                             Accessible.name: qsTr("Удалить подзадачу")
@@ -1146,49 +1653,57 @@ ApplicationWindow {
                                     }
                                     Repeater {
                                         model: branch.modelData.items
-                                        delegate: RowLayout {
+                                        delegate: ColumnLayout {
                                             id: leaf
                                             required property var modelData
                                             required property int index
                                             Layout.fillWidth: true
                                             Layout.leftMargin: window.appearance.dp(23)
-                                            CheckBox {
-                                                objectName: "itemCheck_" + branch.index + "_" + leaf.index
-                                                checked: leaf.modelData.completed
-                                                nextCheckState: () => leaf.modelData.completed ? Qt.Checked : Qt.Unchecked
-                                                onClicked: window.backend.setCompleted(leaf.modelData.id, !leaf.modelData.completed)
-                                            }
-                                            Label {
+                                            RowLayout {
                                                 Layout.fillWidth: true
-                                                textFormat: Text.PlainText
-                                                text: leaf.modelData.title
-                                                wrapMode: Text.Wrap
-                                                color: window.appearance.colors.secondary
+                                                UiCheck {
+                                                    objectName: "itemCheck_" + branch.index + "_" + leaf.index
+                                                    checked: leaf.modelData.completed
+                                                    nextCheckState: () => leaf.modelData.completed ? Qt.Checked : Qt.Unchecked
+                                                    onClicked: window.backend.setCompleted(leaf.modelData.id, !leaf.modelData.completed)
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    textFormat: Text.PlainText
+                                                    text: leaf.modelData.title
+                                                    wrapMode: Text.Wrap
+                                                    color: window.appearance.colors.secondary
+                                                }
                                             }
-                                            ToolButton {
-                                                text: "⋯"
-                                                objectName: "renameItem_" + branch.index + "_" + leaf.index
-                                                Accessible.name: qsTr("Переименовать пункт")
-                                                onClicked: window.renameNode(leaf.modelData)
-                                            }
-                                            ToolButton {
-                                                objectName: "itemAttachments_" + branch.index + "_" + leaf.index
-                                                text: qsTr("Файлы")
-                                                Accessible.name: qsTr("Вложения пункта")
-                                                onClicked: window.showAttachments(leaf.modelData)
-                                            }
-                                            ToolButton {
-                                                objectName: "deleteItem_" + branch.index + "_" + leaf.index
-                                                text: "×"
-                                                Accessible.name: qsTr("Удалить пункт")
-                                                onClicked: window.askDelete(leaf.modelData)
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                Layout.leftMargin: window.appearance.dp(38)
+                                                spacing: window.appearance.dp(6)
+                                                UiTool {
+                                                    text: "⋯"
+                                                    objectName: "renameItem_" + branch.index + "_" + leaf.index
+                                                    Accessible.name: qsTr("Переименовать пункт")
+                                                    onClicked: window.renameNode(leaf.modelData)
+                                                }
+                                                UiTool {
+                                                    objectName: "itemAttachments_" + branch.index + "_" + leaf.index
+                                                    text: qsTr("Файлы")
+                                                    Accessible.name: qsTr("Вложения пункта")
+                                                    onClicked: window.showAttachments(leaf.modelData)
+                                                }
+                                                UiTool {
+                                                    objectName: "deleteItem_" + branch.index + "_" + leaf.index
+                                                    text: "×"
+                                                    Accessible.name: qsTr("Удалить пункт")
+                                                    onClicked: window.askDelete(leaf.modelData)
+                                                }
                                             }
                                         }
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Layout.leftMargin: window.appearance.dp(23)
-                                        TextField {
+                                        UiField {
                                             id: newItem
                                             objectName: "newItem_" + branch.index
                                             Layout.fillWidth: true
@@ -1196,7 +1711,7 @@ ApplicationWindow {
                                             onAccepted: if (text.trim())
                                                 window.backend.addItem(branch.modelData.id, text)
                                         }
-                                        Button {
+                                        UiButton {
                                             objectName: "addItem_" + branch.index
                                             text: "+"
                                             Accessible.name: qsTr("Добавить пункт")
@@ -1209,7 +1724,7 @@ ApplicationWindow {
                         }
                         RowLayout {
                             Layout.fillWidth: true
-                            TextField {
+                            UiField {
                                 id: newSubtask
                                 objectName: "newSubtask"
                                 Layout.fillWidth: true
@@ -1217,7 +1732,7 @@ ApplicationWindow {
                                 onAccepted: if (text.trim())
                                     window.backend.addSubtask(text)
                             }
-                            Button {
+                            UiButton {
                                 objectName: "addSubtaskButton"
                                 text: qsTr("Добавить")
                                 enabled: newSubtask.text.trim().length > 0
@@ -1233,15 +1748,69 @@ ApplicationWindow {
         }
         Caption {
             Layout.fillWidth: true
+            visible: !window.appearance.usesSharedStyle
             text: qsTr("В своём темпе. Шаг за шагом.")
             horizontalAlignment: Text.AlignHCenter
         }
     }
 
     EditorDialog {
+        id: regularDialog
+        title: qsTr("Регулярные задачи")
+        anchors.centerIn: parent
+        width: Math.min(window.appearance.dp(620), window.width - 32)
+        height: Math.min(window.appearance.dp(520), window.height - 32)
+        modal: true
+        contentItem: ScrollView {
+            id: regularScroll
+            contentWidth: availableWidth
+            ColumnLayout {
+                width: regularScroll.availableWidth
+                spacing: window.appearance.dp(12)
+                Caption {
+                    visible: window.backend.regularTasks.length === 0
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Расписаний пока нет. При создании задачи включите «Регулярная задача».")
+                }
+                Repeater {
+                    model: window.backend.regularTasks
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Label { text: modelData.title; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            Caption { text: qsTr("Каждые %1 дн. · текущий повтор %2").arg(modelData.repeatDays).arg(modelData.repeatDay) }
+                        }
+                        UiButton {
+                            objectName: "editRegularTaskButton"
+                            text: qsTr("Изменить")
+                            enabled: !window.backend.busy
+                            onClicked: { regularDialog.close(); window.editTask(modelData); }
+                        }
+                    }
+                }
+                Caption {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Чтобы отключить расписание, откройте «Изменить» и снимите «Регулярная задача». Текущий экземпляр станет обычной задачей.")
+                }
+            }
+        }
+        footer: UiFooter {
+            UiButton { text: qsTr("Закрыть"); onClicked: regularDialog.close() }
+        }
+    }
+
+    EditorDialog {
         id: appearanceDialog
-        property var themeKeys: ["space", "jungle", "light", "dark", "system"]
+        property var themeKeys: ["space", "jungle", "light", "dark", "system", "dusk"]
         property var scales: [100, 125, 150]
+        property var panels: ["left", "top"]
+        readonly property string selectedTheme: themeKeys[appearanceTheme.currentIndex] ?? ""
+        readonly property bool themeAvailable: selectedTheme === "jungle" || selectedTheme === "space" || selectedTheme === "system" || selectedTheme === "dusk"
+            || window.backend.garden.themes.indexOf(selectedTheme) >= 0
         property bool attempted: false
         title: qsTr("Оформление")
         anchors.centerIn: parent
@@ -1257,32 +1826,39 @@ ApplicationWindow {
                 width: appearanceScroll.availableWidth
                 spacing: window.appearance.dp(12)
                 Caption { text: qsTr("Тема") }
-                ComboBox {
+                UiCombo {
                     id: appearanceTheme
                     objectName: "appearanceTheme"
                     Layout.fillWidth: true
-                    model: [qsTr("Космос"), qsTr("Джунгли"), qsTr("Светлая"), qsTr("Тёмная"), qsTr("Как в системе")]
+                    model: [qsTr("Космос"), qsTr("Джунгли"), qsTr("Светлая"), qsTr("Тёмная · Графит"), qsTr("Как в системе"), qsTr("Тёмная · Сумерки")]
                 }
                 Caption {
                     objectName: "themeUnlockHint"
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     text: {
-                        const key = appearanceDialog.themeKeys[appearanceTheme.currentIndex];
-                        if (window.backend.garden.themes.indexOf(key) >= 0 || key === "system")
+                        const key = appearanceDialog.selectedTheme;
+                        if (appearanceDialog.themeAvailable)
                             return qsTr("Тема доступна.");
                         if (key === window.backend.appearance.theme)
                             return qsTr("Ранее выбранная тема сохранена. После смены повторный выбор потребует достижения.");
-                        return key === "space" ? qsTr("Откроется за 30 оплаченных часов в саду.") : qsTr("Откроется за 15 выполненных главных задач в саду.");
+                        return qsTr("Тема открывается за достижение сада.");
                     }
                 }
                 Caption {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: qsTr("Пока все темы используют временное оформление. Финальный вид появится после общего дизайна.")
+                    text: qsTr("Тема задаёт оформление, а расположение панели выбирается отдельно. В узком окне панель временно размещается сверху.")
+                }
+                Caption { text: qsTr("Расположение панели") }
+                UiCombo {
+                    id: appearancePanel
+                    objectName: "appearancePanel"
+                    Layout.fillWidth: true
+                    model: [qsTr("Слева"), qsTr("Сверху")]
                 }
                 Caption { text: qsTr("Масштаб интерфейса") }
-                ComboBox {
+                UiCombo {
                     id: appearanceScale
                     objectName: "appearanceScale"
                     Layout.fillWidth: true
@@ -1302,9 +1878,8 @@ ApplicationWindow {
                 }
             }
         }
-        footer: RowLayout {
-            Item { Layout.fillWidth: true }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 objectName: "cancelAppearance"
                 text: qsTr("Отмена")
                 enabled: !window.backend.busy
@@ -1313,12 +1888,13 @@ ApplicationWindow {
             AccentButton {
                 objectName: "saveAppearance"
                 text: qsTr("Применить")
-                enabled: !window.backend.busy && (window.backend.garden.themes.indexOf(appearanceDialog.themeKeys[appearanceTheme.currentIndex]) >= 0 || appearanceDialog.themeKeys[appearanceTheme.currentIndex] === "system" || appearanceDialog.themeKeys[appearanceTheme.currentIndex] === window.backend.appearance.theme)
+                enabled: !window.backend.busy && (appearanceDialog.themeAvailable || appearanceDialog.selectedTheme === window.backend.appearance.theme)
                 onClicked: {
                     appearanceDialog.attempted = true;
                     window.backend.saveAppearance(
                         appearanceDialog.themeKeys[appearanceTheme.currentIndex],
-                        appearanceDialog.scales[appearanceScale.currentIndex]);
+                        appearanceDialog.scales[appearanceScale.currentIndex],
+                        appearanceDialog.panels[appearancePanel.currentIndex]);
                 }
             }
         }
@@ -1366,7 +1942,7 @@ ApplicationWindow {
                     text: window.backend.backups.folder || ""
                     wrapMode: Text.WrapAnywhere
                 }
-                Button {
+                UiButton {
                     text: qsTr("Выбрать папку")
                     enabled: !window.backend.busy
                     onClicked: backupFolderPicker.open()
@@ -1393,15 +1969,14 @@ ApplicationWindow {
                     ? window.backend.error : (window.backend.backups.automaticError || "")
             }
         }
-        footer: RowLayout {
-            Item { Layout.fillWidth: true }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 objectName: "closeBackups"
                 text: qsTr("Закрыть")
                 enabled: !window.backend.busy
                 onClicked: backupDialog.close()
             }
-            Button {
+            UiButton {
                 objectName: "chooseBackupArchive"
                 text: qsTr("Восстановить…")
                 enabled: !window.backend.busy
@@ -1445,6 +2020,11 @@ ApplicationWindow {
                     ? qsTr("Данные из копии заменят текущие задачи, расписание, историю фокуса, вложения, материалы и сад, включая монеты и достижения.")
                     : qsTr("Данные из копии заменят текущие задачи, расписание, историю фокуса, вложения и материалы. В этой копии сада нет.")
             }
+            Caption {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("После восстановления синхронизацию потребуется подключить заново. Старая очередь отправки не восстанавливается.")
+            }
             Label {
                 Layout.fillWidth: true
                 visible: !!window.backend.error
@@ -1453,9 +2033,8 @@ ApplicationWindow {
                 color: window.appearance.colors.warning
             }
         }
-        footer: RowLayout {
-            Item { Layout.fillWidth: true }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 objectName: "cancelBackupRestore"
                 text: qsTr("Отмена")
                 enabled: !window.backend.busy
@@ -1536,7 +2115,7 @@ ApplicationWindow {
                         visible: attachmentRow.modelData.shared
                         text: qsTr("Из материалов")
                     }
-                    Button {
+                    UiButton {
                         objectName: "openAttachment_" + attachmentRow.modelData.id
                         text: qsTr("Открыть")
                         enabled: !window.backend.busy
@@ -1558,7 +2137,7 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 visible: attachmentDialog.choosingMaterial && attachmentDialog.availableMaterials.length > 0
-                ComboBox {
+                UiCombo {
                     id: materialChoice
                     objectName: "materialChoice"
                     Layout.fillWidth: true
@@ -1567,7 +2146,7 @@ ApplicationWindow {
                     textRole: "name"
                     valueRole: "id"
                 }
-                Button {
+                UiButton {
                     objectName: "linkMaterialButton"
                     text: qsTr("Прикрепить")
                     enabled: !window.backend.busy && materialChoice.currentIndex >= 0
@@ -1585,15 +2164,14 @@ ApplicationWindow {
                 color: window.appearance.colors.warning
             }
         }
-        footer: RowLayout {
-            Item { Layout.fillWidth: true }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 objectName: "closeAttachments"
                 text: qsTr("Закрыть")
                 enabled: !window.backend.busy
                 onClicked: attachmentDialog.close()
             }
-            Button {
+            UiButton {
                 objectName: "chooseFromMaterials"
                 text: qsTr("Из материалов")
                 enabled: !window.backend.busy
@@ -1613,6 +2191,7 @@ ApplicationWindow {
 
     EditorDialog {
         id: companionDialog
+        visitorEnabled: true
         objectName: "companionDialog"
         property var keys: ["dragon", "cat", "dog"]
         property var sizes: [160, 224, 288, 352]
@@ -1626,16 +2205,22 @@ ApplicationWindow {
             id: petScroll
             contentWidth: availableWidth
             clip: true
+            rightPadding: window.appearance.usesSharedStyle ? window.appearance.dp(12) : 0
+            ScrollBar.vertical.policy: window.appearance.usesSharedStyle && petForm.implicitHeight > availableHeight + 1
+                ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
+            ScrollBar.vertical.palette.mid: window.appearance.colors.scrollbar ?? window.palette.mid
+            ScrollBar.vertical.palette.dark: window.appearance.colors.scrollbar ?? window.palette.dark
             ColumnLayout {
+                id: petForm
                 width: petScroll.availableWidth
-                CheckBox { id: petEnabled; objectName: "petEnabled"; text: qsTr("Показывать компаньона") }
-                ComboBox {
+                UiCheck { id: petEnabled; objectName: "petEnabled"; text: qsTr("Показывать компаньона") }
+                UiCombo {
                     id: petChoice
                     objectName: "petChoice"
                     Layout.fillWidth: true
                     model: [qsTr("Китайский дракончик"), qsTr("Котёнок"), qsTr("Щенок")]
                 }
-                ComboBox {
+                UiCombo {
                     id: petSize
                     objectName: "petSize"
                     Layout.fillWidth: true
@@ -1646,21 +2231,21 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     text: qsTr("Пока используются статичные JPG. Состояние и реплики показаны под картинкой. Перетаскивание — левой кнопкой, меню — правой. Анимации подключим после готовности материалов.")
                 }
-                CheckBox {
+                UiCheck {
                     id: petMuted
                     objectName: "petMuted"
                     text: qsTr("Отключить реплики")
                     Layout.fillWidth: true
                 }
                 Label { text: qsTr("Частота реплик") }
-                ComboBox {
+                UiCombo {
                     id: petFrequency
                     objectName: "petFrequency"
                     Layout.fillWidth: true
                     model: [qsTr("Редко — не чаще раза в 5 минут"), qsTr("Обычно — раз в 2 минуты"), qsTr("Чаще — раз в 30 секунд")]
                 }
                 Label { text: qsTr("Предложить перерыв после, минут") }
-                SpinBox {
+                UiSpin {
                     id: petBreak
                     objectName: "petBreak"
                     from: 5
@@ -1672,7 +2257,7 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     text: qsTr("Считается активная работа после начала или продолжения фокуса. Пауза начинает отсчёт заново. Реплика не ставит задачу на паузу автоматически.")
                 }
-                CheckBox {
+                UiCheck {
                     id: petReducedMotion
                     objectName: "petReducedMotion"
                     Layout.fillWidth: true
@@ -1683,7 +2268,7 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     text: qsTr("Настройка сохранится для будущих анимаций. Сейчас все персонажи статичны.")
                 }
-                CheckBox {
+                UiCheck {
                     id: petFullscreen
                     objectName: "petFullscreen"
                     Layout.fillWidth: true
@@ -1702,46 +2287,50 @@ ApplicationWindow {
                 }
             }
         }
-        footer: Flow {
-            width: companionDialog.availableWidth
-            padding: window.appearance.dp(8)
-            Button {
+        footer: UiFooter {
+            UiButton {
                 objectName: "applyCompanion"
                 text: qsTr("Применить")
                 enabled: !!window.companion && !window.companion.state.busy
                 onClicked: window.companion.configure(petEnabled.checked, companionDialog.keys[petChoice.currentIndex], companionDialog.sizes[petSize.currentIndex], petMuted.checked, companionDialog.frequencies[petFrequency.currentIndex], petBreak.value, petReducedMotion.checked, petFullscreen.checked)
             }
-            Button {
+            UiButton {
                 objectName: "showCompanionAgain"
                 text: qsTr("Вернуть после скрытия")
                 enabled: !!window.companion && window.companion.state.enabled
                 onClicked: window.companion.showAgain()
             }
-            Button { text: qsTr("Закрыть"); objectName: "closeCompanionSettings"; onClicked: companionDialog.close() }
+            UiButton { text: qsTr("Закрыть"); objectName: "closeCompanionSettings"; onClicked: companionDialog.close() }
         }
     }
 
     PlanningDialog {
         id: planningDialog
+        visitorEnabled: true
         planner: window.planner
         taskBackend: window.backend
         appearance: window.appearance
-        parent: window.contentItem
+        parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(window.appearance.dp(760), window.width - 32)
-        height: window.height - 32
+        width: Math.min(window.appearance.dp(760), parent.width - 2 * window.workspaceDialogMargin)
+        height: Math.min(window.appearance.dp(680), parent.height - 2 * window.workspaceDialogMargin)
     }
 
     AssistantDialog {
         id: assistantDialog
+        visitorEnabled: true
         connection: window.connection
         agent: window.assistant
         taskBackend: window.backend
         uiAppearance: window.appearance
-        parent: window.contentItem
-        anchors.centerIn: parent
-        width: Math.min(window.appearance.dp(760), window.width - 32)
-        height: window.height - 32
+        parent: Overlay.overlay
+        readonly property real workspaceWidth: parent.width - window.sidebarWidth
+        readonly property real offsetFromCenter: window.sidebarVisible ? window.appearance.dp(24) : 0
+        x: Math.round(window.sidebarWidth + Math.max(window.workspaceDialogMargin,
+            (workspaceWidth - width) / 2 - offsetFromCenter))
+        y: Math.round((parent.height - height) / 2)
+        width: Math.min(window.appearance.dp(760), workspaceWidth - 2 * window.workspaceDialogMargin)
+        height: Math.min(window.appearance.dp(680), parent.height - 2 * window.workspaceDialogMargin)
     }
 
     EditorDialog {
@@ -1749,14 +2338,20 @@ ApplicationWindow {
         objectName: "systemDialog"
         title: qsTr("Настройки приложения")
         anchors.centerIn: parent
-        width: Math.min(window.appearance.dp(480), window.width - 32)
+        width: Math.min(window.appearance.dp(520), window.width - 32)
         height: Math.min(window.appearance.dp(480), window.height - 32)
         modal: true
         contentItem: ScrollView {
             id: systemScroll
             contentWidth: availableWidth
             clip: true
+            rightPadding: window.appearance.usesSharedStyle ? window.appearance.dp(12) : 0
+            ScrollBar.vertical.policy: window.appearance.usesSharedStyle && systemForm.implicitHeight > availableHeight + 1
+                ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
+            ScrollBar.vertical.palette.mid: window.appearance.colors.scrollbar ?? window.palette.mid
+            ScrollBar.vertical.palette.dark: window.appearance.colors.scrollbar ?? window.palette.dark
             ColumnLayout {
+                id: systemForm
                 width: systemScroll.availableWidth
                 Caption {
                     Layout.fillWidth: true
@@ -1765,7 +2360,7 @@ ApplicationWindow {
                         ? qsTr("Крестик скрывает окно в трей. Фокусировка продолжает работать. Открыть окно и выйти можно через значок Ритма.")
                         : qsTr("Системный трей недоступен. Крестик завершает приложение; активную сессию потребуется подтвердить.")
                 }
-                CheckBox {
+                UiCheck {
                     id: pauseOnSystem
                     objectName: "pauseOnSystem"
                     Layout.fillWidth: true
@@ -1790,19 +2385,19 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                     color: window.appearance.colors.warning
                 }
-                Button {
+                UiButton {
                     objectName: "saveFocusSettings"
                     text: qsTr("Применить настройку таймера")
                     enabled: !window.backend.busy
                     onClicked: window.backend.saveFocusSettings(pauseOnSystem.checked)
                 }
-                CheckBox {
+                UiCheck {
                     id: autoStart
                     objectName: "autoStart"
                     text: qsTr("Запускать при входе в систему")
                     enabled: !!window.desktop && window.desktop.settings.supported && !window.desktop.settings.busy
                 }
-                CheckBox {
+                UiCheck {
                     id: hiddenStart
                     objectName: "hiddenStart"
                     text: qsTr("Запускать скрытым в трей")
@@ -1821,14 +2416,14 @@ ApplicationWindow {
                 }
             }
         }
-        footer: ColumnLayout {
-            Button {
+        footer: UiFooter {
+            UiButton {
                 objectName: "saveAutostart"
                 text: qsTr("Применить автозапуск")
                 enabled: autoStart.enabled
                 onClicked: window.desktop.save(autoStart.checked, hiddenStart.checked)
             }
-            Button {
+            UiButton {
                 objectName: "exitApplication"
                 text: qsTr("Выйти из приложения")
                 onClicked: {
@@ -1836,7 +2431,7 @@ ApplicationWindow {
                     window.requestExit();
                 }
             }
-            Button {
+            UiButton {
                 objectName: "closeSystemDialog"
                 text: qsTr("Закрыть настройки")
                 onClicked: systemDialog.close()
@@ -1867,9 +2462,8 @@ ApplicationWindow {
                 color: window.appearance.colors.warning
             }
         }
-        footer: RowLayout {
-            Item { Layout.fillWidth: true }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 objectName: "cancelFocusExit"
                 text: qsTr("Остаться")
                 enabled: !window.backend.busy
@@ -1945,14 +2539,14 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 placeholderText: qsTr("Окончание · ДД.ММ.ГГГГ ЧЧ:ММ")
             }
-            TextField {
+            UiField {
                 id: recordDuration
                 objectName: "focusRecordDuration"
                 visible: focusRecordEditor.mode === "edit"
                 Layout.fillWidth: true
                 placeholderText: qsTr("Длительность · ЧЧ:ММ:СС")
             }
-            Button {
+            UiButton {
                 objectName: "recoverKnownFocusButton"
                 visible: focusRecordEditor.mode === "recover"
                 enabled: !window.backend.busy
@@ -1970,9 +2564,8 @@ ApplicationWindow {
                 color: window.appearance.colors.warning
             }
         }
-        footer: RowLayout {
-            Item { Layout.fillWidth: true }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 text: focusRecordEditor.mode === "recover" ? qsTr("Позже") : qsTr("Отмена")
                 enabled: !window.backend.busy
                 onClicked: focusRecordEditor.close()
@@ -2012,7 +2605,7 @@ ApplicationWindow {
                     ? qsTr("Цикл Pomodoro продолжится на выбранной задаче.")
                     : qsTr("Оставь поле пустым для секундомера или укажи плановую длительность.")
             }
-            TextField {
+            UiField {
                 id: focusMinutes
                 objectName: "focusMinutesInput"
                 enabled: !window.backend.pomodoro.active
@@ -2034,9 +2627,8 @@ ApplicationWindow {
                 color: window.appearance.colors.warning
             }
         }
-        footer: RowLayout {
-            Item { Layout.fillWidth: true }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 text: qsTr("Отмена")
                 enabled: !window.backend.busy
                 onClicked: focusEditor.close()
@@ -2059,7 +2651,7 @@ ApplicationWindow {
         title: taskId ? qsTr("Изменить задачу") : qsTr("Новая задача")
         anchors.centerIn: parent
         width: Math.min(window.appearance.dp(550), window.width - 32)
-        height: Math.min(window.appearance.dp(680), window.height - 32)
+        height: Math.min(window.appearance.dp(window.appearance.usesSharedStyle ? 595 : 680), window.height - 32)
         modal: true
         closePolicy: window.backend.busy ? Popup.NoAutoClose : Popup.CloseOnEscape
         contentItem: ScrollView {
@@ -2073,16 +2665,24 @@ ApplicationWindow {
                 Caption {
                     text: qsTr("Название *")
                 }
-                TextField {
+                UiField {
                     id: titleInput
                     objectName: "titleInput"
+                    invalid: !!window.backend.error && !text.trim()
                     Layout.fillWidth: true
                     placeholderText: qsTr("Например, лабораторная по физике")
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: window.appearance.usesSharedStyle && window.backend.error.length > 0
+                    text: window.backend.error
+                    color: window.appearance.colors.warning
+                    wrapMode: Text.Wrap
                 }
                 Caption {
                     text: qsTr("Категория · выберите или введите новую")
                 }
-                ComboBox {
+                UiCombo {
                     id: formCategory
                     objectName: "formCategory"
                     Layout.fillWidth: true
@@ -2105,8 +2705,12 @@ ApplicationWindow {
                     Layout.preferredHeight: window.appearance.dp(95)
                     wrapMode: TextEdit.Wrap
                     background: Rectangle {
-                        color: window.appearance.colors.raised
-                        radius: window.appearance.dp(6)
+                        color: window.appearance.usesSharedStyle ? window.appearance.colors.field : window.appearance.colors.raised
+                        radius: window.appearance.controlRadius(6)
+                        border.width: window.appearance.usesSharedStyle ? (descriptionInput.activeFocus ? 2 : 1) : 0
+                        border.color: window.appearance.usesSharedStyle && descriptionInput.activeFocus
+                            ? window.appearance.colors.accent
+                            : window.appearance.usesSharedStyle ? window.appearance.colors.controlBorder : "transparent"
                     }
                 }
                 RowLayout {
@@ -2116,7 +2720,7 @@ ApplicationWindow {
                         Caption {
                             text: qsTr("Сложность · 1–10")
                         }
-                        TextField {
+                        UiField {
                             id: difficultyInput
                             objectName: "difficultyInput"
                             Layout.fillWidth: true
@@ -2129,7 +2733,7 @@ ApplicationWindow {
                         Caption {
                             text: qsTr("Время · минуты")
                         }
-                        TextField {
+                        UiField {
                             id: minutesInput
                             objectName: "minutesInput"
                             Layout.fillWidth: true
@@ -2138,13 +2742,51 @@ ApplicationWindow {
                         }
                     }
                 }
+                UiCheck {
+                    id: repeatEnabled
+                    objectName: "repeatEnabled"
+                    text: qsTr("Регулярная задача")
+                    onToggled: if (checked) deadlineInput.text = ""
+                }
+                RowLayout {
+                    visible: repeatEnabled.checked
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Caption { text: qsTr("Каждые N дней") }
+                        UiField {
+                            id: repeatInterval
+                            objectName: "repeatInterval"
+                            Layout.fillWidth: true
+                            inputMethodHints: Qt.ImhDigitsOnly
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Caption { text: qsTr("Первый день · ГГГГ-ММ-ДД") }
+                        UiField {
+                            id: repeatStart
+                            objectName: "repeatStart"
+                            Layout.fillWidth: true
+                            placeholderText: "2026-11-26"
+                        }
+                    }
+                }
                 Caption {
+                    visible: repeatEnabled.checked
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Повтор по расписанию, без просрочки. Следующий заменяет пропущенный. Новому повтору передаются текст и подзадачи; файлы, календарные блоки и фокус остаются у прежнего.")
+                }
+                Caption {
+                    visible: !repeatEnabled.checked
                     text: qsTr("Дедлайн · местное время")
                 }
                 DateTimeField {
                     appearance: window.appearance
                     allowEmpty: true
                     id: deadlineInput
+                    visible: !repeatEnabled.checked
                     objectName: "deadlineInput"
                     Layout.fillWidth: true
                     placeholderText: "ДД.ММ.ГГГГ ЧЧ:ММ"
@@ -2156,19 +2798,15 @@ ApplicationWindow {
                 }
                 Label {
                     Layout.fillWidth: true
-                    visible: window.backend.error.length > 0
+                    visible: !window.appearance.usesSharedStyle && window.backend.error.length > 0
                     text: window.backend.error
                     color: window.appearance.colors.warning
                     wrapMode: Text.Wrap
                 }
             }
         }
-        footer: RowLayout {
-            spacing: window.appearance.dp(10)
-            Item {
-                Layout.fillWidth: true
-            }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 text: qsTr("Отмена")
                 enabled: !window.backend.busy
                 onClicked: taskEditor.close()
@@ -2182,7 +2820,9 @@ ApplicationWindow {
                     description: descriptionInput.text,
                     difficulty: difficultyInput.text,
                     minutes: minutesInput.text,
-                    deadline: deadlineInput.text,
+                    deadline: repeatEnabled.checked ? "" : deadlineInput.text,
+                    repeatDays: repeatEnabled.checked ? repeatInterval.text : "",
+                    repeatStart: repeatStart.text,
                     category: formCategory.editText,
                     categoryId: formCategory.currentIndex > 0 ? window.backend.categories[formCategory.currentIndex - 1].id : ""
                 })
@@ -2198,7 +2838,7 @@ ApplicationWindow {
         modal: true
         closePolicy: window.backend.busy ? Popup.NoAutoClose : Popup.CloseOnEscape
         contentItem: ColumnLayout {
-            TextField {
+            UiField {
                 id: renameInput
                 objectName: "renameInput"
                 Layout.fillWidth: true
@@ -2212,11 +2852,8 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
             }
         }
-        footer: RowLayout {
-            Item {
-                Layout.fillWidth: true
-            }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 text: qsTr("Отмена")
                 enabled: !window.backend.busy
                 onClicked: renameEditor.close()
@@ -2268,17 +2905,14 @@ ApplicationWindow {
                     color: window.appearance.colors.warning
                     wrapMode: Text.Wrap
                 }
-                Button {
+                UiButton {
                     text: qsTr("Распределить поровну")
                     onClicked: window.backend.equalWeights()
                 }
             }
         }
-        footer: RowLayout {
-            Item {
-                Layout.fillWidth: true
-            }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 text: qsTr("Отмена")
                 enabled: !window.backend.busy
                 onClicked: weightEditor.close()
@@ -2321,11 +2955,8 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
             }
         }
-        footer: RowLayout {
-            Item {
-                Layout.fillWidth: true
-            }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 objectName: "cancelDeleteButton"
                 text: qsTr("Отмена")
                 enabled: !window.backend.busy
@@ -2373,7 +3004,7 @@ ApplicationWindow {
                     text: qsTr("Осталось удалить копий файлов: %1. Повтори очистку, когда файлы будут доступны.")
                         .arg(window.backend.pendingCleanup)
                 }
-                Button {
+                UiButton {
                     visible: window.backend.pendingCleanup > 0
                     enabled: !window.backend.busy
                     text: qsTr("Повторить очистку файлов")
@@ -2386,7 +3017,7 @@ ApplicationWindow {
                         required property var modelData
                         required property int index
                         Layout.fillWidth: true
-                        CheckBox {
+                        UiCheck {
                             objectName: "selectTrash_" + trashRow.index
                             Accessible.name: qsTr("Выбрать: %1").arg(trashRow.modelData.title)
                             checked: trashEditor.selection.includes(trashRow.modelData.id)
@@ -2412,7 +3043,7 @@ ApplicationWindow {
                                 text: [qsTr("Задача"), qsTr("Подзадача"), qsTr("Пункт")][trashRow.modelData.kind] + " · " + trashRow.modelData.deletedText
                             }
                         }
-                        Button {
+                        UiButton {
                             objectName: "restore_" + trashRow.index
                             text: qsTr("Восстановить")
                             enabled: !window.backend.busy
@@ -2429,15 +3060,14 @@ ApplicationWindow {
                 }
             }
         }
-        footer: RowLayout {
-            Item { Layout.fillWidth: true }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 objectName: "closeTrashButton"
                 text: qsTr("Закрыть")
                 enabled: !window.backend.busy
                 onClicked: trashEditor.close()
             }
-            Button {
+            UiButton {
                 objectName: "purgeSelectedButton"
                 text: qsTr("Удалить выбранное (%1)").arg(trashEditor.selectedRows.length)
                 enabled: !window.backend.busy && trashEditor.selectedRows.length > 0
@@ -2486,9 +3116,8 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
             }
         }
-        footer: RowLayout {
-            Item { Layout.fillWidth: true }
-            Button {
+        footer: UiFooter {
+            UiButton {
                 objectName: "cancelPurgeButton"
                 text: qsTr("Отмена")
                 enabled: !window.backend.busy

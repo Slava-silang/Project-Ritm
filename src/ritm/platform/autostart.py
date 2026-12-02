@@ -50,6 +50,7 @@ def write_autostart(path: Path, command: list[str], enabled: bool, hidden: bool)
             stream.write(text.encode())
             stream.flush()
             os.fsync(stream.fileno())
+            stream.close()
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)

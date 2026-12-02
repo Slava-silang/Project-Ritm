@@ -1,0 +1,28 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Джек-рассел — анимации</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#ede9dd;color:#273a2e;font:16px system-ui,sans-serif}
+main{max-width:1150px;margin:auto;padding:24px}h1{margin:0 0 12px}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(238px,1fr));gap:14px}
+article{border:1px solid #bdc8ad;background:#f7f4ec;padding:12px;border-radius:12px}
+h2{font-size:15px;margin:0 0 8px}img{display:block;width:100%;height:auto;background:#e5ebd9;border-radius:8px;image-rendering:pixelated}
+button{margin-top:8px;padding:6px 13px;background:#345843;color:white;border:0;border-radius:7px;cursor:pointer;font:inherit;font-size:14px}
+</style>
+<main><h1>Джек-рассел</h1><section aria-label="Анимации"><article><h2>Ожидание 1 · сидит</h2><img alt="Ожидание 1 · сидит" src="previews/idle_1.png"><button type="button">Воспроизвести</button></article>
+<article><h2>Ожидание 2 · потягивается</h2><img alt="Ожидание 2 · потягивается" src="previews/idle_2.png"><button type="button">Воспроизвести</button></article>
+<article><h2>Ожидание 1 → 2</h2><img alt="Ожидание 1 → 2" src="previews/idle_1_to_2.png"><button type="button">Воспроизвести</button></article>
+<article><h2>Ожидание 2 → 1</h2><img alt="Ожидание 2 → 1" src="previews/idle_2_to_1.png"><button type="button">Воспроизвести</button></article>
+<article><h2>Начало фокуса</h2><img alt="Начало фокуса" src="previews/focus_start.png"><button type="button">Воспроизвести</button></article>
+<article><h2>Работа в фокусе</h2><img alt="Работа в фокусе" src="previews/focus_loop.png"><button type="button">Воспроизвести</button></article>
+<article><h2>Конец фокуса</h2><img alt="Конец фокуса" src="previews/focus_end.png"><button type="button">Воспроизвести</button></article>
+<article><h2>Радость</h2><img alt="Радость" src="previews/happy.png"><button type="button">Воспроизвести</button></article></section></main>
+<script>
+document.querySelectorAll("article").forEach(article => {
+    const image = article.querySelector("img");
+    const original = image.getAttribute("src");
+    article.querySelector("button").onclick = () => {
+        image.src = original + "?play=" + Date.now();
+    };
+});
+</script></html>

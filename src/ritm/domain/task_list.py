@@ -1,6 +1,6 @@
 """Поиск, группы сроков и сортировка с явно переданными часами."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -31,6 +31,7 @@ def query_tasks(
     state: str = "active",
     category_id: UUID | None = None,
     uncategorized: bool = False,
+    regular_ids: Collection[UUID] = (),
 ) -> tuple[ListedTask, ...]:
     if now.utcoffset() is None:
         raise ValueError("Часы должны содержать часовой пояс")
@@ -59,6 +60,8 @@ def query_tasks(
         overdue = is_overdue(task, now)
         if task.completed:
             group = "Выполненные"
+        elif task.id in regular_ids:
+            group = "Регулярные"
         elif overdue:
             group = "Просроченные"
         elif task.deadline:
@@ -66,7 +69,13 @@ def query_tasks(
         else:
             group = "Без дедлайна"
         rows.append(ListedTask(task, group, overdue))
-    ranks = {"Просроченные": 0, "Предстоящие": 1, "Без дедлайна": 2, "Выполненные": 3}
+    ranks = {
+        "Регулярные": 0,
+        "Просроченные": 1,
+        "Предстоящие": 2,
+        "Без дедлайна": 3,
+        "Выполненные": 4,
+    }
     return tuple(
         sorted(
             rows,

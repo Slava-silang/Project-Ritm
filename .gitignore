@@ -20,11 +20,33 @@ htmlcov/
 *.log
 
 # Local secrets and user profiles
+copilot-cli/
+# The cloud server belongs in a separate private repository.
+/server/
+/backend/
+/profiles/
+/logs/
+/attachments/
+/auth.json
+/credentials.json
+/tokens.json
+/chatgpt-registration.json
+/chat-history.json
+/skills.json
+/companion.json
+/appearance.json
+/focus-settings.json
+/working-hours.json
+/backup-settings.json
+/backup-last-day
+/backup-profile-id
 .env
 .env.*
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
 client_secret*.json
 gmail-client*.json
 gmail-tokens*.json
@@ -42,3 +64,20 @@ gmail-tokens*.json
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Private server implementation belongs to a separate repository.
+/Ritm-server/*
+!/Ritm-server/README.md
+!/Ritm-server/.gitignore
+
+Ritm-Desktop
+Ritm-desctop-server
+
+# Standalone desktop is maintained in its own nested repository.
+/Ritm-desktop/
+/Ritm-desktop-server/
+# Isolated Graphify developer environment and verified source cache.
+/.tools/graphify/
+# Isolated tools from obsidian
+/docs/.obsidian
+
