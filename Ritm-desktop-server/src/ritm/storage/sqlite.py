@@ -598,7 +598,11 @@ class TaskStore(
                 self.get_task(context.task.id) != context.task
                 or self.list_work_blocks(window_start=context.starts_at, window_end=context.ends_at)
                 != context.busy
-                or max(timedelta(), context.task.expected_duration - planned) != context.remaining
+                or (
+                    not context.manual
+                    and max(timedelta(), context.task.expected_duration - planned)
+                    != context.remaining
+                )
             ):
                 raise ValueError("Задача или занятость изменились. Сформируйте расписание заново.")
             if any(b.starts_at < self._clock() for b in draft.blocks):

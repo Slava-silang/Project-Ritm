@@ -47,6 +47,19 @@ def parse_hours_fields(rows):
     ]
 
 
+def planning_period(task_id, first_day, last_day):
+    try:
+        first, last = date.fromisoformat(first_day), date.fromisoformat(last_day)
+        if not 0 <= (last - first).days <= 30:
+            raise ValueError()
+        start = datetime.combine(first, time()).astimezone()
+        end = datetime.combine(last + timedelta(days=1), time()).astimezone()
+        task = UUID(task_id)
+    except (ValueError, OverflowError):
+        raise ValueError("Выберите задачу и период до 31 дня; даты в формате ГГГГ-ММ-ДД") from None
+    return task, start, end
+
+
 class PlanningController(QObject):
     changed = Signal()
     applied = Signal()
@@ -87,6 +100,7 @@ class PlanningController(QObject):
             "provider": self.assistant.adapter.connection.provider,
             "model": self.assistant.adapter.connection.model,
             "hasDraft": draft is not None,
+            "manual": bool(draft and draft.context.manual),
             "canApply": bool(draft and draft.blocks and self._valid and not self._busy),
             "payload": draft.payload if draft else "",
             "blocks": [
@@ -103,6 +117,8 @@ class PlanningController(QObject):
 
     def _summary(self):
         draft = self._draft
+        if draft.context.manual:
+            return "Укажите начало и конец каждого блока, затем проверьте и подтвердите план."
         available = sum((b - a for a, b in draft.context.free), timedelta())
         lines = [
             f"Нужно запланировать: {draft.context.remaining.total_seconds() / 60:g} мин. "
@@ -189,17 +205,7 @@ class PlanningController(QObject):
                 raise ValueError("Подключение не поддерживает планирование")
             if len(prompt) > 20000:
                 raise ValueError("Запрос должен быть не длиннее 20000 символов")
-            try:
-                first, last = date.fromisoformat(first_day), date.fromisoformat(last_day)
-                if not 0 <= (last - first).days <= 30:
-                    raise ValueError()
-                start = datetime.combine(first, time()).astimezone()
-                end = datetime.combine(last + timedelta(days=1), time()).astimezone()
-                task = UUID(task_id)
-            except (ValueError, OverflowError):
-                raise ValueError(
-                    "Выберите задачу и период до 31 дня; даты в формате ГГГГ-ММ-ДД"
-                ) from None
+            task, start, end = planning_period(task_id, first_day, last_day)
             with TaskStore(self.profile / "tasks.sqlite3") as store:
                 context = planning_context(store, task, start, end, load_hours(self.profile))
             if cancelled.is_set():
@@ -216,6 +222,20 @@ class PlanningController(QObject):
             )
             response = adapter.generate(request, cancelled)
             return parse_schedule(identifier, response, context)
+
+        self._run("generate", work)
+
+    @Slot(str, str, str)
+    def startManual(self, task_id, first_day, last_day):
+        if self._busy or self._closed:
+            return
+        self._draft, self._valid = None, False
+
+        def work(identifier, _cancelled):
+            task, start, end = planning_period(task_id, first_day, last_day)
+            with TaskStore(self.profile / "tasks.sqlite3") as store:
+                context = planning_context(store, task, start, end, DEFAULT, manual=True)
+            return parse_schedule(identifier, '{"blocks":[]}', context)
 
         self._run("generate", work)
 
@@ -238,7 +258,7 @@ class PlanningController(QObject):
         self._saving = True
 
         def work(*_):
-            if load_hours(self.profile) != draft.context.hours:
+            if not draft.context.manual and load_hours(self.profile) != draft.context.hours:
                 raise ValueError("Рабочие часы изменились. Сформируйте расписание заново.")
             with TaskStore(self.profile / "tasks.sqlite3") as store:
                 return apply_schedule(store, draft)
@@ -250,7 +270,7 @@ class PlanningController(QObject):
         if self._busy or self._draft is None:
             return
         try:
-            if len(rows) != len(self._draft.blocks):
+            if not self._draft.context.manual and len(rows) != len(self._draft.blocks):
                 raise ValueError("Состав черновика изменился")
             data = {
                 "blocks": [

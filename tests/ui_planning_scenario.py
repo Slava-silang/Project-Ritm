@@ -198,9 +198,41 @@ try:
         assert not planner.state["hasDraft"]
         with TaskStore(profile / "tasks.sqlite3") as store:
             assert len(store.list_work_blocks()) == 2
+
+        # The manual route must not call the selected adapter, even on a day off.
+        late.entered.clear()
+        save_hours(profile, (None,) * 7)
+        gui.click("planningButton")
+        ready()
+        gui.fill("planningFirst", "2030-01-07")
+        gui.fill("planningLast", "2030-01-07")
+        gui.click("planningManual")
+        ready()
+        assert planner.state["manual"], planner.state["error"]
+        gui.click("planningAddBlock")
+        for name, value in (
+            ("planningBlockStart_0", "07.01.2030 19:00"),
+            ("planningBlockEnd_0", "07.01.2030 20:00"),
+        ):
+            field = gui.item(name)
+            gui.reveal(field)
+            field.forceActiveFocus()
+            field.selectAll()
+            for char in value:
+                QTest.keyClick(window, Qt.Key(ord(char)))
+        app.processEvents()
+        assert not gui.item("planningApply").isEnabled()
+        gui.click("planningCheckBlock_0")
+        assert planner.state["canApply"], planner.state["error"]
+        gui.click("planningApply")
+        ready()
+        assert not late.entered.is_set()
+        with TaskStore(profile / "tasks.sqlite3") as store:
+            assert len(store.list_work_blocks()) == 3
+        save_hours(profile, DEFAULT)
     else:
         with TaskStore(profile / "tasks.sqlite3") as store:
-            assert len(store.list_work_blocks()) == 2
+            assert len(store.list_work_blocks()) == 3
         assert planner.state["hours"][0]["start"] == "09:00"
         assert not planner.state["hasDraft"]
         (profile / "working-hours.json").write_text("corrupt", encoding="utf-8")

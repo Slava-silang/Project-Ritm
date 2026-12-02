@@ -142,7 +142,7 @@ RitmDialog {
                 textRole: "title"
                 valueRole: "id"
                 enabled: !dialog.state.busy
-                onActivated: if (dialog.state.hasDraft) dialog.planner.cancel()
+                onActivated: if (dialog.state.hasDraft) { dialog.blocksDirty = false; dialog.planner.cancel(); }
             }
             Label {
                 Layout.fillWidth: true
@@ -162,7 +162,7 @@ RitmDialog {
                     Layout.minimumWidth: 0
                     text: Qt.formatDateTime(new Date(), "yyyy-MM-dd")
                     Accessible.name: qsTr("Первый день планирования")
-                    onTextEdited: if (dialog.state.hasDraft) dialog.planner.cancel()
+                    onTextEdited: if (dialog.state.hasDraft) { dialog.blocksDirty = false; dialog.planner.cancel(); }
                 }
                 DateTimeField {
                     appearance: dialog.appearance
@@ -174,7 +174,7 @@ RitmDialog {
                     Layout.minimumWidth: 0
                     text: Qt.formatDateTime(new Date(Date.now() + 6 * 86400000), "yyyy-MM-dd")
                     Accessible.name: qsTr("Последний день планирования")
-                    onTextEdited: if (dialog.state.hasDraft) dialog.planner.cancel()
+                    onTextEdited: if (dialog.state.hasDraft) { dialog.blocksDirty = false; dialog.planner.cancel(); }
                 }
             }
             UiArea {
@@ -186,7 +186,7 @@ RitmDialog {
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
                 enabled: !dialog.state.busy
-                onTextEdited: if (dialog.state.hasDraft) dialog.planner.cancel()
+                onTextEdited: if (dialog.state.hasDraft) { dialog.blocksDirty = false; dialog.planner.cancel(); }
             }
             UiButton {
                 objectName: "planningGenerate"
@@ -196,6 +196,25 @@ RitmDialog {
                 onClicked: {
                     dialog.blocksDirty = false;
                     dialog.planner.generate(task.currentValue, first.text, last.text, prompt.text);
+                }
+            }
+            UiButton {
+                objectName: "planningManual"
+                text: qsTr("Составить вручную")
+                enabled: !dialog.state.busy && !dialog.hoursDirty && task.currentIndex >= 0
+                onClicked: {
+                    dialog.blocksDirty = false;
+                    dialog.planner.startManual(task.currentValue, first.text, last.text);
+                }
+            }
+            UiButton {
+                objectName: "planningAddBlock"
+                text: qsTr("Добавить блок в черновик")
+                visible: !!dialog.state.manual
+                enabled: !dialog.state.busy && dialog.blockRows.length < 200
+                onClicked: {
+                    dialog.blocksDirty = true;
+                    dialog.blockRows = dialog.blockRows.concat([{start: "", end: ""}]);
                 }
             }
             BusyIndicator { running: dialog.state.busy; visible: running }
@@ -259,8 +278,21 @@ RitmDialog {
                         UiButton {
                             objectName: "planningRemoveBlock_" + blockRow.index
                             text: qsTr("Убрать блок")
-                            enabled: !dialog.blocksDirty
-                            onClicked: { dialog.planner.removeBlock(blockRow.index); dialog.blocksDirty = false; }
+                            enabled: dialog.state.manual || !dialog.blocksDirty
+                            onClicked: {
+                                if (dialog.state.manual) {
+                                    const rows = dialog.blockRows.slice();
+                                    rows.splice(blockRow.index, 1);
+                                    dialog.blocksDirty = true;
+                                    dialog.blockRows = rows;
+                                    if (!rows.length) {
+                                        dialog.planner.editBlocks(rows);
+                                        dialog.blocksDirty = false;
+                                    }
+                                } else {
+                                    dialog.planner.removeBlock(blockRow.index);
+                                }
+                            }
                         }
                     }
                 }

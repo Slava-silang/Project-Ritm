@@ -19,6 +19,7 @@ class PlanningContext:
     busy: tuple[WorkBlock, ...]
     free: tuple[tuple[datetime, datetime], ...]
     remaining: timedelta
+    manual: bool = False
 
     def data(self):
         return {
@@ -52,11 +53,12 @@ def validate_hours(value):
     return tuple(result)
 
 
-def planning_context(store, task_id, start, end, hours, *, zone=None, now=None):
+def planning_context(store, task_id, start, end, hours, *, zone=None, now=None, manual=False):
     start, end = utc_instant(start), utc_instant(end)
     now = utc_instant(now or datetime.now(UTC))
     step = 15 * 60 * 1_000_000
-    now = from_instant_us(((instant_us(now) + step - 1) // step) * step)
+    if not manual:
+        now = from_instant_us(((instant_us(now) + step - 1) // step) * step)
     if not start < end or end - start > timedelta(days=32):
         raise ValueError("Выберите период до 31 календарного дня")
     if end <= now:
@@ -64,12 +66,16 @@ def planning_context(store, task_id, start, end, hours, *, zone=None, now=None):
     task = store.get_task(task_id)
     if task is None or task.completed:
         raise ValueError("Выберите существующую незавершённую задачу")
-    if task.expected_duration is None:
+    if task.expected_duration is None and not manual:
         raise ValueError("Сначала укажите ожидаемое время в карточке задачи")
     hours = validate_hours(hours)
     busy = store.list_work_blocks(window_start=start, window_end=end)
     planned = sum((b.duration for b in store.list_work_blocks(task_id=task_id)), timedelta())
-    remaining = max(timedelta(), task.expected_duration - planned)
+    remaining = max(timedelta(), (task.expected_duration or timedelta()) - planned)
+    if manual:
+        return PlanningContext(
+            task, start, end, hours, busy, ((max(start, now), end),), remaining, True
+        )
     free = []
     day = start.astimezone(zone).date()
     last = end.astimezone(zone).date()
@@ -99,7 +105,7 @@ def planning_context(store, task_id, start, end, hours, *, zone=None, now=None):
             if left < right:
                 free.append((left, right))
         day += timedelta(days=1)
-    context = PlanningContext(task, start, end, hours, busy, tuple(free), remaining)
+    context = PlanningContext(task, start, end, hours, busy, tuple(free), remaining, manual)
     if len(json.dumps(context.data()).encode()) > 128000:
         raise ValueError("Слишком много записей в периоде. Выберите более короткий период")
     return context
@@ -114,7 +120,10 @@ class ScheduleDraft:
 
     @property
     def missing(self):
-        return self.context.remaining - sum((b.duration for b in self.blocks), timedelta())
+        return max(
+            timedelta(),
+            self.context.remaining - sum((b.duration for b in self.blocks), timedelta()),
+        )
 
     @property
     def digest(self):
@@ -141,12 +150,21 @@ def parse_schedule(identifier, payload, context):
                 starts_at=datetime.fromisoformat(entry["start"]),
                 ends_at=datetime.fromisoformat(entry["end"]),
             )
-            if not any(a <= block.starts_at < block.ends_at <= b for a, b in context.free):
-                raise ValueError("Блок вне свободного рабочего времени или после дедлайна")
+            if not any(a <= block.starts_at < block.ends_at <= b for a, b in context.free) or (
+                context.manual and any(overlaps(block, other) for other in context.busy)
+            ):
+                raise ValueError(
+                    "Блок пересекает занятое время или выходит за выбранный период"
+                    if context.manual
+                    else "Блок вне свободного рабочего времени или после дедлайна"
+                )
             if any(overlaps(block, other) for other in blocks):
                 raise ValueError("Предложенные блоки пересекаются")
             blocks.append(block)
-        if sum((b.duration for b in blocks), timedelta()) > context.remaining:
+        if (
+            not context.manual
+            and sum((b.duration for b in blocks), timedelta()) > context.remaining
+        ):
             raise ValueError("Предложено больше времени, чем осталось запланировать")
     except (TypeError, KeyError, OverflowError) as error:
         raise ValueError(

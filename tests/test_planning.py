@@ -329,3 +329,49 @@ def test_planning_gui_and_restart(tmp_path, modes):
         assert result.returncode == 0, result.stdout + result.stderr
         for warning in ("ReferenceError", "TypeError", "Binding loop", "Cannot assign"):
             assert warning not in result.stderr, result.stderr
+
+
+def test_manual_schedule_without_estimate_or_working_hours(tmp_path):
+    with TaskStore(tmp_path / "tasks.sqlite3", clock=lambda: START) as store:
+        task = Task(title="Ручной план", deadline=START + timedelta(hours=1))
+        store.create_task(task)
+        ctx = planning_context(
+            store,
+            task.id,
+            START,
+            START + timedelta(days=2),
+            (None,) * 7,
+            zone=UTC,
+            now=START,
+            manual=True,
+        )
+        first = START.replace(hour=23, minute=30)
+        second = first + timedelta(hours=2)
+        payload = json.dumps(
+            {
+                "blocks": [
+                    {
+                        "start": instant.isoformat(),
+                        "end": (instant + timedelta(hours=1)).isoformat(),
+                    }
+                    for instant in (first, second)
+                ]
+            }
+        )
+        draft = parse_schedule(uuid4(), payload, ctx)
+        assert not store.list_work_blocks(task_id=task.id)
+        apply_schedule(store, draft)
+        apply_schedule(store, draft)
+        assert tuple(store.list_work_blocks(task_id=task.id)) == draft.blocks
+        updated = planning_context(
+            store,
+            task.id,
+            START,
+            START + timedelta(days=2),
+            (None,) * 7,
+            zone=UTC,
+            now=START,
+            manual=True,
+        )
+        with pytest.raises(ValueError, match="занятое время"):
+            parse_schedule(uuid4(), payload, updated)
