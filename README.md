@@ -2,7 +2,7 @@
 
 Настольный планировщик задач, календарь, фокусировка и компаньоны.
 Стек: Python 3.12, PySide6/QML, SQLite. Основной автономный клиент —
-[Ritm-desktop](Ritm-desktop/README.md); он ведётся в отдельном вложенном Git-репозитории.
+[Ritm-desktop](https://github.com/Slava-silang/Ritm-desktop); он ведётся в отдельном вложенном Git-репозитории.
 
 ## Где искать информацию
 
