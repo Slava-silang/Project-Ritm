@@ -1,0 +1,4 @@
+interface:
+  display_name: "Graphify — Ритм"
+  short_description: "Локальный граф связей Python и Markdown"
+  default_prompt: "Используй $graphify для локального исследования связей кода и документации Ритма."

@@ -11,14 +11,27 @@ STATUS/TASKS/TESTING/ARCHITECTURE/DEVELOPMENT сохранена в датиро
 сгруппированы по саду/интеграциям/хранению/sync, отчёты — в reports.
 Существующее пользовательское редактирование TASKS сохранено в архивном снимке.
 
-Graphify скачан по прямому запросу пользователя в /tmp/ritm-graphify-review-20261202,
-commit d249de367088771edfe9acbc9613583899cafc89; не установлен и не запускался.
-Первичная статическая проверка: REVIEW, не PASS. Обнаружены инструкции
-неприкреплённой установки/upgrade с system fallback, облачная обработка по
-наличию Gemini-ключа и plugin hooks. Динамическая доступность хостовых hooks
-не проверялась. Полный код/зависимости ещё не просмотрены. [Отчёт](security/GRAPHIFY_REVIEW.md).
-Запись снимка и первичного REVIEW сохраняется локальным коммитом
-`docs: record Graphify snapshot and initial pre-install risks`.
+GRA01 завершён: установлен проектный адаптированный skill .agents/skills/graphify.
+Upstream d249de367088771edfe9acbc9613583899cafc89 / 0.9.124 остаётся REVIEW
+для широкого workflow; ограниченный bundle допущен после проверки собственных
+инструкций/обёртки. Пять wheel-only зависимостей и 138 source hashes закреплены;
+окружение .tools/graphify отдельно от app .venv/uv.lock. Setup выполняется явно.
+
+Настоящий graphify.extract.extract разбирает подготовленные .py/.md из src/docs
+(опционально tests/scripts), без archive/профилей/копий/.aws/.codex. Child env без
+ключей, audit guards блокируют обычные socket/subprocess/outside-file операции.
+Это не OS sandbox против вредоносных native wheels. QML AST, LLM/media/PDF,
+hooks/MCP/watch и upstream CLI не включены. [Рецепт](reference/tooling/GRAPHIFY.md),
+[границы проверки](security/GRAPHIFY_REVIEW.md). Навык доступен на следующем сообщении.
+
+Проверки: 4 boundary/integration tests passed (2,18 с), staging+installed skill
+quick_validate passed; build/query на проекте passed, в том числе с фиктивным
+Gemini-ключом в parent env (child его не получает). Guard 512/485 и 3 tests passed;
+Ruff/format/diff/docs links passed. Пример графа: 186 файлов, 2141 nodes/6862 edges;
+граф может устареть после правок, перестраивается явно. Windows не проверен.
+Изменены scripts/graphify_project.py, graphify_worker.py, tests/test_graphify_project.py,
+tools/graphify/*, .agents/skills/graphify/*, .gitignore и документация.
+Изменения интеграции пока не закоммичены; следующая операция — сохранить этот шаг.
 
 Удаляются только старые неотслеживаемые compile-каталоги и кэши. Рабочая БД
 в корне, настройки, backup markers/копии, готовые релизы, .venv и изображения
@@ -54,9 +67,7 @@ Runtime и релизные архивы этим шагом не менялис
 
 DCL01 завершён и сохранён. Пользовательские assets/theme_* не изменялись и не
 включались в коммиты.
-Для Graphify выбрать ограниченный режим (локально, явно, без глобальной установки/
-hooks/неподтверждённых облачных вызовов), завершить статическую проверку выбранного
-комплекта; установка только после PASS. Локальный снимок уже получен.
+Для исследования связей использовать проектный $graphify или команды из рецепта.
 Следующая работа приложения — P02: воспроизводимый сценарий ручного расписания,
 затем исправление и регрессии во временном профиле. После него P03 → P04/P05 →
 P06/P07 → P08. Изменение правил конфликтов календаря согласуется отдельно.

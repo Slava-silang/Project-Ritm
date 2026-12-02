@@ -106,3 +106,11 @@ packaging/WINDOWS.md (в автономном комплекте). Подгот�
 [архиве ARCHITECTURE](archive/2026-12-02/ARCHITECTURE.md). Старое описание
 размещения объединено с этим руководством; его [исходный снимок](archive/2026-12-02/PROJECT_LAYOUT.md)
 оставлен для истории.
+
+## Инструмент разработчика Graphify
+
+Проектный skill .agents/skills/graphify использует закреплённый структурный API
+в отдельном окружении .tools/graphify. scripts/graphify_project.py выбирает
+входы/проверяет source hashes; graphify_worker.py разбирает копию корпуса с
+очищенным окружением и audit guards. Это не runtime-компонент приложения.
+Схема/ограничения/настройка — [Graphify](reference/tooling/GRAPHIFY.md).

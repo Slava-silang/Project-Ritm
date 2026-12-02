@@ -23,7 +23,7 @@
 - [Резервные копии](reference/storage/PAIRED_BACKUP.md).
 - [Текущая проверка обновлений](reference/releases/UPDATES.md): пока открывает страницу, установка запланирована отдельно.
 - [Отчёты Linux/Windows](reports/README.md).
-- [Состояние проверки Graphify](security/GRAPHIFY_REVIEW.md).
+- [Локальный Graphify](reference/tooling/GRAPHIFY.md) и [границы проверки](security/GRAPHIFY_REVIEW.md).
 
 ## История
 

@@ -12,7 +12,7 @@
 | ID | Статус | Критерий |
 | --- | --- | --- |
 | DCL01 | done | Навигатор/архитектура/рабочие инструкции обновлены; 12 снимков в архиве, 37 открытых задач сохранены, 156 локальных ссылок/хеши проверены, guard 512/485 и 3 теста passed. Убрано около 2,1 ГиБ генерируемых файлов; профили и релизы сохранены. |
-| GRA01 | in_progress | Исходники скачаны в /tmp/ritm-graphify-review-20261202, commit d249de367088771edfe9acbc9613583899cafc89. Первичный REVIEW: автоматическая неприкреплённая установка, fallback в system Python, облачный выбор по ключам, широкие hooks. Не установлен; ограничить режим и завершить проверку до PASS. [Отчёт](security/GRAPHIFY_REVIEW.md). |
+| GRA01 | done | Подключена ограниченная проектная адаптация .agents/skills/graphify, upstream d249de3/0.9.124. Отдельное окружение/138 source hashes/5 wheel-only pins; Python+Markdown структурно, без cloud/hooks/MCP/автообновления. 4 boundary tests, skill validation, build/query, docs/guard/Ruff passed. Upstream в целом остаётся REVIEW, Windows не проверен. [Режим](reference/tooling/GRAPHIFY.md). |
 
 ## Следующий выпуск
 

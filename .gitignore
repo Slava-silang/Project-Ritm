@@ -76,3 +76,5 @@ Ritm-desctop-server
 # Standalone desktop is maintained in its own nested repository.
 /Ritm-Decktop/
 /Ritm-desktop-server/
+# Isolated Graphify developer environment and verified source cache.
+/.tools/graphify/
